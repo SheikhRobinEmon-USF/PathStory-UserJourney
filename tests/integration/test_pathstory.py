@@ -218,13 +218,14 @@ def test_deletion_invalidates_raw_derived_and_late_retry(stack):
     ).json()
     assert deleted["deleted_events"] == 1
     assert collect(client, [raw]).json()["results"][0]["reason"] == "subject_deleted"
-    assert client.get(PREFIX + "/stories", headers=token).json() == []
+    assert client.get(PREFIX + "/stories", headers=token).json() == [pinned.json()]
     with session() as db:
         assert db.scalar(select(Event).where(Event.anonymous_id == raw["anonymous_id"])) is None
         assert db.get(Consent, ("demo-store", raw["anonymous_id"])) is None
     initial = client.get(PREFIX + "/overview", headers=token).json()["events"]
     deleted = client.post(PREFIX + "/privacy/delete", json={"subject": "anon-00001"}, headers=token).json()
     assert deleted["deleted_events"] > 0
+    assert client.get(PREFIX + "/stories", headers=token).json() == []
     assert client.get(PREFIX + "/sessions/anon-00001", headers=token).status_code == 404
     assert (
         client.get(PREFIX + "/overview", headers=token).json()["events"]

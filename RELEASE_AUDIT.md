@@ -15,4 +15,4 @@
 | Million-event funnel performance | TARGET MISSED | 2.24 seconds p50 and 2.29 seconds p95 on the indexed synthetic test. All runs returned the expected counts. |
 | GitHub Pages | BLOCKED | GitHub returned 403 when enabling Pages via the connected integration. The repository owner can select GitHub Actions as the Pages source and run the deployment workflow. |
 
-[Verified GitHub Actions build](https://github.com/SheikhRobinEmon-USF/PathStory-UserJourney/actions/runs/45869331568) · [Benchmark setup](EVALUATION.md)
+[GitHub Actions checks](https://github.com/SheikhRobinEmon-USF/PathStory-UserJourney/actions/workflows/ci.yml) · [Benchmark setup](EVALUATION.md)

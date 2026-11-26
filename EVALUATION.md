@@ -10,7 +10,7 @@ The browser suite covers the drop-off-to-story flow, data export, SDK consent, o
 
 ## Reproduce load measurements
 
-Run the ingest benchmark only against an isolated local test stack. It adds synthetic events to the selected collector project. Apply migrations before the funnel benchmark. Its temporary table is scoped to one benchmark connection and drops on completion.
+Run the ingest benchmark only against an isolated local test stack. It adds synthetic events to the selected collector project. Set DATABASE_URL to an isolated PostgreSQL database with PathStory migrations applied before running the funnel benchmark. Its temporary table is scoped to one benchmark connection and drops on completion.
 
 ```sh
 PYTHONPATH=services/api uv run --locked python scripts/load_test.py ingest \

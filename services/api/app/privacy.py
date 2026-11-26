@@ -1,6 +1,6 @@
 """Atomic deletion and scheduled retention of browser-originated records."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 from sqlalchemy import delete, or_, select
@@ -22,6 +22,24 @@ from .db import (
 from .ingest import MAX_FUTURE_SECONDS, MAX_LATE_DAYS, dialect_insert, subject_digest
 
 
+def invalidate_stories(db, project, event_scope):
+    # A fact includes source counts and receipts for its entire analysis window.
+    stories = db.scalars(select(Story).where(Story.project_id == project.id)).all()
+    for story in stories:
+        window = story.fact["query"]
+        affected = db.scalar(
+            select(Event.event_id)
+            .where(
+                *event_scope,
+                Event.occurred_at >= datetime.fromisoformat(window["start"]),
+                Event.occurred_at < datetime.fromisoformat(window["end"]),
+            )
+            .limit(1)
+        )
+        if affected is not None:
+            db.delete(story)
+
+
 def erase(db, project, subject, key):
     now = utc_now()
     scope = (Event.tenant_id == project.tenant_id, Event.project_id == project.id)
@@ -40,16 +58,13 @@ def erase(db, project, subject, key):
                 set_={"expires_at": tombstone.excluded.expires_at},
             )
         )
-    count = db.execute(
-        delete(Event).where(*scope, or_(Event.anonymous_id.in_(linked), Event.user_id == subject))
-    ).rowcount
+    event_scope = (*scope, or_(Event.anonymous_id.in_(linked), Event.user_id == subject))
+    invalidate_stories(db, project, event_scope)
+    count = db.execute(delete(Event).where(*event_scope)).rowcount
     db.execute(
         delete(DemoProfile).where(DemoProfile.project_id == project.id, DemoProfile.anonymous_id.in_(linked))
     )
     db.execute(delete(Consent).where(Consent.project_id == project.id, Consent.anonymous_id.in_(linked)))
-    # Saved aggregates may have used the deleted rows. Live reports are read-through over the remaining events.
-    if count:
-        db.execute(delete(Story).where(Story.project_id == project.id))
     job_id = str(uuid4())
     db.add(DeleteJob(id=job_id, project_id=project.id, deleted_events=count, completed_at=now))
     return {"job_id": job_id, "status": "completed", "deleted_events": count, "completed_at": iso(now)}
@@ -60,14 +75,14 @@ def sweep(db, now=None):
     projects = db.scalars(select(Project).order_by(Project.id).with_for_update()).all()
     for project in projects:
         cutoff = now - timedelta(days=db.get(Tenant, project.tenant_id).retention_days)
-        removed = db.execute(
-            delete(Event).where(
-                Event.tenant_id == project.tenant_id,
-                Event.project_id == project.id,
-                Event.source == "browser",
-                Event.occurred_at < cutoff,
-            )
-        ).rowcount
+        event_scope = (
+            Event.tenant_id == project.tenant_id,
+            Event.project_id == project.id,
+            Event.source == "browser",
+            Event.occurred_at < cutoff,
+        )
+        invalidate_stories(db, project, event_scope)
+        db.execute(delete(Event).where(*event_scope))
         still_active = select(Event.anonymous_id).where(
             Event.tenant_id == project.tenant_id, Event.project_id == project.id
         )
@@ -78,8 +93,6 @@ def sweep(db, now=None):
                 Consent.anonymous_id.not_in(still_active),
             )
         )
-        if removed:
-            db.execute(delete(Story).where(Story.project_id == project.id))
     db.execute(delete(Diagnostic).where(Diagnostic.received_at < now - timedelta(days=7)))
     db.execute(delete(DeleteJob).where(DeleteJob.completed_at < now - timedelta(days=30)))
     db.execute(delete(Budget).where(Budget.minute < int(now.timestamp()) // 60 - 5))

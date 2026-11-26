@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { validEnvelope } from "@pathstory/contracts";
 import type { Acknowledgement, Diagnostic, EventEnvelope } from "@pathstory/web";
-import { sessionize, type Fact, type ReceivedEvent, type Story } from "../../../packages/analytics";
+import { inWindow, sessionize, type Fact, type ReceivedEvent, type Story } from "../../../packages/analytics";
 import seeded from "../../../fixtures/synthetic_events.json";
 
 export const profiles = [
@@ -79,10 +79,11 @@ export function resetDemo() { update(initial); }
 export function deleteDemoSubject(subject: string) {
   const linked = new Set([subject]);
   for (const event of current.local) if (event.user_id === subject) linked.add(event.anonymous_id);
-  const count = demoEvents(current).filter((event) => linked.has(event.anonymous_id)).length;
+  const affected = demoEvents(current).filter((event) => linked.has(event.anonymous_id));
   update({ ...current, removed: [...new Set([...current.removed, ...linked])],
-    local: current.local.filter((event) => !linked.has(event.anonymous_id)), stories: count ? [] : current.stories });
-  return count;
+    local: current.local.filter((event) => !linked.has(event.anonymous_id)),
+    stories: current.stories.filter((story) => !affected.some((event) => inWindow(event, story.fact.query))) });
+  return affected.length;
 }
 
 export function localJourneys(state: DemoState, id: string) {
