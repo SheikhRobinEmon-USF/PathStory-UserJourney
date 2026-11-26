@@ -46,4 +46,4 @@ demo:
 release: check
 	pnpm e2e
 	pnpm audit --prod
-	pnpm licenses list --prod
+	pnpm --filter @pathstory/dashboard licenses list --prod

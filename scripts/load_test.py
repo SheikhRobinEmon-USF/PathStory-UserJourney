@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import secrets
 import statistics
 from concurrent.futures import ThreadPoolExecutor
@@ -135,7 +136,11 @@ if __name__ == "__main__":
     ingest.add_argument("--batch-size", type=int, default=50)
     ingest.add_argument("--concurrency", type=int, default=4)
     funnel = commands.add_parser("funnel")
-    funnel.add_argument("--database-url", help="PostgreSQL test database with PathStory migrations applied")
+    funnel.add_argument(
+        "--database-url",
+        default=os.getenv("DATABASE_URL"),
+        help="PostgreSQL test database with PathStory migrations applied (defaults to DATABASE_URL)",
+    )
     funnel.add_argument("--events", type=int, default=1_000_000)
     funnel.add_argument("--samples", type=int, default=5)
     args = parser.parse_args()

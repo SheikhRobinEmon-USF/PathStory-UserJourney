@@ -145,7 +145,8 @@ def test_permissions_and_exact_reports(stack):
     assert client.get(PREFIX + "/events?cursor=bad", headers=analyst).status_code == 422
 
 
-def test_1000_late_and_duplicate_inputs_with_idempotency(stack):
+def test_1000_late_and_duplicate_inputs_with_idempotency(stack, monkeypatch):
+    monkeypatch.setattr("app.ingest.utc_now", lambda: NOW)
     client, _ = stack
     original = [event(occurred_at=iso(NOW - timedelta(days=2, minutes=i))) for i in range(500)]
     ordered = list(reversed(original)) + original
@@ -243,3 +244,42 @@ def test_retention_cleans_browser_events_but_retains_fictional_seed(stack):
         assert db.scalar(select(Event).where(Event.anonymous_id == item["anonymous_id"])) is None
         assert db.get(Consent, ("demo-store", item["anonymous_id"])) is None
         assert db.scalar(select(Event).where(Event.source == "synthetic").limit(1)) is not None
+
+
+def test_indexed_funnel_matches_reference_on_repeated_starts_and_segments(stack):
+    from app.analytics import FunnelQuery, funnel, prepare
+
+    client, session = stack
+    records = []
+    for _ in range(5):
+        subject = f"anon-{uuid4()}"
+        for name, minutes, category in [
+            ("product_viewed", -95, "lighting"),
+            ("product_viewed", -69, "furniture"),
+            ("product_viewed", -66, "furniture"),
+            ("purchase_completed", -63, None),
+            ("product_viewed", -8, "furniture"),
+        ]:
+            changes = {"anonymous_id": subject, "occurred_at": iso(NOW + timedelta(minutes=minutes))}
+            if category:
+                changes["properties"] = {"product_id": "p-12", "category": category}
+            records.append(event(name, **changes))
+    result = collect(client, list(reversed(records)))
+    assert [item["status"] for item in result.json()["results"]] == ["accepted"] * len(records)
+    query = {
+        "start": iso(NOW - timedelta(hours=2)),
+        "end": iso(NOW),
+        "steps": ["product_viewed", "product_viewed", "purchase_completed"],
+        "minutes": 15,
+        "entity": "session",
+        "segment": "furniture",
+    }
+    headers = login(client)
+    with session() as db:
+        source = prepare(item.record() for item in db.scalars(select(Event).where(Event.source == "browser")))
+    expected = funnel(source, FunnelQuery(**query), 5, "demo-store")
+    actual = client.post(PREFIX + "/funnels/query", headers=headers, json=query)
+    assert actual.status_code == 200, actual.text
+    assert actual.json() == expected
+    assert actual.json()["counts"] == [5, 5, 5]
+    assert actual.json()["immature"] == 5

@@ -234,3 +234,5 @@ playwright-report/
 !.env.example
 *.tsbuildinfo
 reports/
+
+next-env.d.ts

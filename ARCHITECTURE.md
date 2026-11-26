@@ -33,7 +33,7 @@ The browser and API each compute reports from event rows. PostgreSQL calculates 
 | Event | One valid, unique envelope after tenant-scoped deduplication |
 | Anonymous visitor | One pseudonymous SDK instance identifier within a project. Devices, reloads, and consent resets can yield distinct IDs. |
 | Session | Consecutive events in event time for an anonymous ID. A gap of at least 30 minutes starts a new session. Equal timestamps are ordered by event UUID. |
-| Funnel | Each eligible session or visitor is counted at the furthest step reached in order. Each repeated start can open an independent completion window. A complete follow-up window must end before the report cutoff. The exact completion deadline is inclusive. |
+| Funnel | Each eligible session or visitor is counted at the furthest step reached in order. Every configured step is required. Each repeated start can open an independent completion window. A complete follow-up window must end before the report cutoff. The exact completion deadline is inclusive. |
 | Conversion | Final-step entities divided by eligible first-step entities. A visitor-based funnel can span multiple sessions. An entry category filters the first event. |
 | Drop-off | Preceding-step count minus the next-step count. The rate uses the preceding-step denominator. Immature-only entities are excluded from eligible counts. |
 | Paths | Consecutive transitions over events within the report window and session, from the first anchor in the chosen direction. Page views are filtered. Small branches merge as Other if the sum passes the display threshold. |

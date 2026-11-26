@@ -1,6 +1,6 @@
 # Project status
 
-Source implementation covers PathStory M0–M6. See the [release audit](RELEASE_AUDIT.md) for verified behavior and remaining deployment checks.
+The PathStory P0 implementation is available on `main`. GitHub Actions passed the production static build, verification suite, and live Docker Compose browser test. See the [release audit](RELEASE_AUDIT.md) for verified behavior and remaining deployment checks.
 
 | Milestone | Evidence |
 | --- | --- |
@@ -12,4 +12,4 @@ Source implementation covers PathStory M0–M6. See the [release audit](RELEASE_
 | M5 | Browser-only demo flow and PostgreSQL integration tests for raw and derived deletion |
 | M6 | Browser and accessibility tests, dependency inventories, measured benchmarks and usage documentation |
 
-The source and static build are reproducible from checked-in lockfiles. The GitHub Pages workflow requires Pages activation by the repository owner. [Evaluation](EVALUATION.md)
+GitHub Pages activation requires repository owner access. The measured ingest latency meets its proposed target. The indexed million-event funnel missed its proposed two-second target. [Evaluation](EVALUATION.md)

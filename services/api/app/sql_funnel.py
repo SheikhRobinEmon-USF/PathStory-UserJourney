@@ -30,8 +30,16 @@ WITH project_events AS NOT MATERIALIZED (
     FROM sequence
     GROUP BY anonymous_id, session_index
 ), histogram AS (
-    SELECT CASE WHEN has_start THEN pathstory_funnel_score(names, stamps, categories, CAST(:steps AS text[]),
-            :seconds, :cutoff, :segment) ELSE 0 END AS score,
+    SELECT CASE
+               WHEN NOT has_start THEN 0
+               WHEN names = CAST(:steps AS text[])
+                    AND (:segment = 'all' OR categories[1] = :segment)
+                    AND stamps[1] + :seconds < :cutoff
+                    AND stamps[cardinality(stamps)] <= stamps[1] + :seconds
+                   THEN cardinality(names)
+               ELSE pathstory_funnel_score(names, stamps, categories, CAST(:steps AS text[]),
+                    :seconds, :cutoff, :segment)
+           END AS score,
            count(*) AS groups, sum(event_count) AS events, max(last_receipt) AS watermark
     FROM groups
     GROUP BY 1
