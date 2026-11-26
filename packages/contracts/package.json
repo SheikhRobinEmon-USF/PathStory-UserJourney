@@ -1,0 +1,8 @@
+{
+  "name": "@pathstory/contracts",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {".": "./index.js", "./tracking-plan.json": "./tracking-plan.json", "./event.schema.json": "./event.schema.json"},
+  "files": ["index.js","index.d.ts","*.json"],
+  "license": "MIT"
+}

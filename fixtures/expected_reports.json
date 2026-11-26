@@ -1,0 +1,44 @@
+{
+  "funnel": [
+    461,
+    319,
+    236,
+    136
+  ],
+  "path": {
+    "anchored": 236,
+    "edges": [
+      {
+        "level": 0,
+        "from": "checkout_started",
+        "to": "shipping_viewed",
+        "count": 156
+      },
+      {
+        "level": 0,
+        "from": "checkout_started",
+        "to": "purchase_completed",
+        "count": 47
+      },
+      {
+        "level": 1,
+        "from": "shipping_viewed",
+        "to": "purchase_completed",
+        "count": 89
+      }
+    ]
+  },
+  "retention_first": {
+    "date": "2026-11-01",
+    "size": 24,
+    "counts": [
+      24,
+      0,
+      5,
+      0,
+      0,
+      0,
+      4
+    ]
+  }
+}

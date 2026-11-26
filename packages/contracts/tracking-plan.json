@@ -1,0 +1,35 @@
+{
+  "version": "1.0",
+  "events": {
+    "page_viewed": {
+      "properties": {"route": {"enum": ["/", "/catalog", "/cart", "/checkout", "/confirmation"]}}
+    },
+    "product_viewed": {
+      "properties": {
+        "product_id": {"type": "string", "pattern": "^p-[0-9]{1,6}$"},
+        "category": {"enum": ["furniture", "lighting", "textiles"]}
+      }
+    },
+    "add_to_cart": {
+      "properties": {
+        "product_id": {"type": "string", "pattern": "^p-[0-9]{1,6}$"},
+        "category": {"enum": ["furniture", "lighting", "textiles"]}
+      }
+    },
+    "checkout_started": {
+      "properties": {
+        "cart_count": {"type": "integer", "minimum": 1, "maximum": 99},
+        "amount_band": {"enum": ["0-49", "50-99", "100-249", "250+"]}
+      }
+    },
+    "purchase_completed": {
+      "properties": {
+        "cart_count": {"type": "integer", "minimum": 1, "maximum": 99},
+        "amount_band": {"enum": ["0-49", "50-99", "100-249", "250+"]}
+      }
+    },
+    "shipping_viewed": {
+      "properties": {}
+    }
+  }
+}
