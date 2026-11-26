@@ -1,0 +1,103 @@
+name: PathStory CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pathstory
+          POSTGRES_PASSWORD: pathstory_ci_fixture
+          POSTGRES_DB: pathstory
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U pathstory"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      PATHSTORY_TEST_DATABASE_URL: postgresql+psycopg://pathstory:pathstory_ci_fixture@localhost:5432/pathstory
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+        with:
+          version: 0.13.9
+          python-version: "3.12"
+      - run: npm install --global pnpm@11.25.0
+      - run: make setup
+      - name: Verify generated contract and fixtures
+        run: make seed && git diff --exit-code
+      - run: make check
+      - name: Apply schema to PostgreSQL
+        env:
+          DATABASE_URL: ${{ env.PATHSTORY_TEST_DATABASE_URL }}
+        run: uv run --locked alembic -c services/api/alembic.ini upgrade head
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Static browser and accessibility tests
+        env:
+          PATHSTORY_SCREENSHOTS: "1"
+        run: pnpm e2e
+      - name: Supply chain verification
+        run: |
+          pnpm audit --prod
+          mkdir -p reports
+          pnpm --filter @pathstory/dashboard sbom --sbom-format cyclonedx --lockfile-only --prod --out "$PWD/reports/web.cdx.json"
+          uv export --locked --no-dev --format cyclonedx1.5 --output-file reports/api.cdx.json --quiet
+          uv export --locked --no-dev --no-hashes --format requirements.txt --output-file reports/api-requirements.txt --quiet
+          uv run --no-project --with pip-audit==2.10.1 pip-audit --disable-pip --no-deps -r reports/api-requirements.txt
+      - uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: pathstory-verification
+          path: |
+            reports/
+            test-results/
+          retention-days: 14
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: make local
+      - name: Live browser-to-PostgreSQL flow
+        env:
+          PATHSTORY_LIVE_E2E: "1"
+          PATHSTORY_LIVE_USER: operator
+          PATHSTORY_BROWSER_URL: http://localhost:3000
+        run: |
+          export PATHSTORY_LIVE_PASSWORD="$(python3 -c 'import json; print(next(json.loads(l.split("=",1)[1])["operator"]["password"] for l in open(".env") if l.startswith("PATHSTORY_ACCOUNTS=")))')"
+          echo "::add-mask::$PATHSTORY_LIVE_PASSWORD"
+          pnpm e2e --project desktop live.spec.ts
+      - if: always()
+        run: docker compose down
