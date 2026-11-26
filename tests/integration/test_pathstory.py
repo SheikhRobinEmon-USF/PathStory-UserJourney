@@ -1,0 +1,245 @@
+import json
+import os
+import runpy
+from datetime import timedelta
+from uuid import uuid4
+
+import pytest
+from app.analytics import DEFAULT_STEPS
+from app.db import ROOT, Base, Consent, Event, Settings, database, iso, sessions, utc_now
+from app.ingest import CONTRACTS, PLAN, VALIDATOR
+from app.main import create_app
+from app.privacy import sweep
+from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
+from sqlalchemy import select
+from sqlalchemy.engine import make_url
+from sqlalchemy.schema import CreateSchema, DropSchema
+
+ORIGIN = "http://localhost:3000"
+WINDOW = {"start": "2026-11-01T00:00:00.000Z", "end": "2026-11-15T00:00:00.000Z"}
+FUNNEL = WINDOW | {"steps": DEFAULT_STEPS, "minutes": 30, "entity": "session", "segment": "all"}
+PREFIX = "/v1/projects/demo-store"
+NOW = utc_now()
+
+
+@pytest.fixture
+def stack(tmp_path):
+    pg_url = os.environ.get("PATHSTORY_TEST_DATABASE_URL")
+    schema = "test_" + uuid4().hex
+    admin = database(pg_url) if pg_url else None
+    if admin:
+        with admin.begin() as connection:
+            connection.execute(CreateSchema(schema))
+        url = str(
+            make_url(pg_url)
+            .update_query_dict({"options": f"-csearch_path={schema}"})
+            .render_as_string(hide_password=False)
+        )
+    else:
+        url = f"sqlite:///{tmp_path / 'ledger.db'}"
+    engine = database(url)
+    Base.metadata.create_all(engine)
+    if admin:
+        function = runpy.run_path(str(ROOT / "services/api/alembic/versions/0003_funnel_scoring.py"))[
+            "CREATE_FUNCTION"
+        ]
+        with engine.begin() as connection:
+            connection.exec_driver_sql(function)
+    accounts = {
+        role: {"password": f"fixture-{role}-password", "tenant": "demo", "role": role}
+        for role in ("viewer", "analyst", "admin")
+    }
+    accounts["other"] = {"password": "fixture-other-password", "tenant": "independent", "role": "admin"}
+    settings = Settings(
+        url, uuid4().hex + uuid4().hex, accounts, (ORIGIN,), (ORIGIN,), events_per_minute=1100
+    )
+    try:
+        with TestClient(create_app(settings)) as client:
+            yield client, sessions(engine)
+    finally:
+        engine.dispose()
+        if admin:
+            with admin.begin() as connection:
+                connection.execute(DropSchema(schema, cascade=True))
+            admin.dispose()
+
+
+def login(client, name="admin"):
+    response = client.post("/v1/auth/token", json={"username": name, "password": f"fixture-{name}-password"})
+    assert response.status_code == 200, response.text
+    return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+
+def event(name="product_viewed", **changes):
+    properties = (
+        {"product_id": "p-12", "category": "furniture"}
+        if name in ("product_viewed", "add_to_cart")
+        else {"cart_count": 1, "amount_band": "100-249"}
+    )
+    return {
+        "event_id": str(uuid4()),
+        "anonymous_id": f"anon-{uuid4()}",
+        "session_id": f"session-{uuid4()}",
+        "project_id": "demo-store",
+        "schema_version": "1.0",
+        "consent_category": "analytics",
+        "occurred_at": iso(NOW - timedelta(minutes=45)),
+        "event_name": name,
+        "properties": properties,
+    } | changes
+
+
+def collect(client, events, origin=ORIGIN):
+    return client.post("/v1/collect", json={"events": events}, headers={"Origin": origin})
+
+
+def test_schema_contract():
+    schema = json.loads((CONTRACTS / "tracking-plan.schema.json").read_text())
+    Draft202012Validator(schema).validate(PLAN)
+    cases = json.loads((ROOT / "fixtures" / "contract_cases.json").read_text())
+    assert len(cases["valid"]) == 10 and len(cases["invalid"]) == 20
+    assert all(VALIDATOR.is_valid(item) for item in cases["valid"])
+    assert not any(VALIDATOR.is_valid(item) for item in cases["invalid"])
+
+
+def test_permissions_and_exact_reports(stack):
+    client, _ = stack
+    viewer, analyst, other = (login(client, role) for role in ("viewer", "analyst", "other"))
+    expected = json.loads((ROOT / "fixtures" / "expected_reports.json").read_text())
+    assert client.get("/health").json() == {"status": "ok"}
+    assert client.get(PREFIX + "/overview").status_code == 401
+    assert client.get(PREFIX + "/overview", headers=other).status_code == 404
+    assert client.get("/v1/projects/independent-store/overview", headers=other).json()["events"] == 0
+    assert client.get(PREFIX + "/events", headers=viewer).status_code == 403
+    assert client.get(PREFIX + "/sessions/anon-00001", headers=viewer).status_code == 403
+    assert client.get(PREFIX + "/sessions/anon-00002", headers=analyst).status_code == 404
+    assert len(client.get(PREFIX + "/sessions/anon-00001", headers=analyst).json()) > 1
+    assert (
+        client.post(PREFIX + "/privacy/delete", headers=analyst, json={"subject": "anon-00001"}).status_code
+        == 403
+    )
+    data = client.post(PREFIX + "/funnels/query", headers=viewer, json=FUNNEL).json()
+    assert data["counts"] == expected["funnel"]
+    result = client.post(
+        PREFIX + "/paths/query",
+        headers=viewer,
+        json=WINDOW | {"anchor": "checkout_started", "direction": "after", "depth": 2, "minimum": 5},
+    ).json()
+    assert result["anchored"] == expected["path"]["anchored"]
+    assert result["edges"] == expected["path"]["edges"]
+    result = client.post(
+        PREFIX + "/retention/query",
+        headers=viewer,
+        json=WINDOW | {"cohort": "product_viewed", "returning": "product_viewed", "interval": "day"},
+    ).json()
+    assert result[0] == expected["retention_first"]
+    page = client.get(PREFIX + "/events?limit=5", headers=analyst).json()
+    next_page = client.get(
+        PREFIX + "/events", params={"limit": 5, "cursor": page["next_cursor"]}, headers=analyst
+    ).json()
+    assert len(page["events"]) == len(next_page["events"]) == 5
+    assert {item["event_id"] for item in page["events"]}.isdisjoint(
+        item["event_id"] for item in next_page["events"]
+    )
+    assert client.get(PREFIX + "/events?cursor=bad", headers=analyst).status_code == 422
+
+
+def test_1000_late_and_duplicate_inputs_with_idempotency(stack):
+    client, _ = stack
+    original = [event(occurred_at=iso(NOW - timedelta(days=2, minutes=i))) for i in range(500)]
+    ordered = list(reversed(original)) + original
+    statuses = []
+    for start in range(0, 1000, 100):
+        response = collect(client, ordered[start : start + 100])
+        assert response.status_code == 200, response.text
+        statuses.extend(item["status"] for item in response.json()["results"])
+    assert statuses.count("accepted") == statuses.count("duplicate") == 500
+    assert collect(client, [event()] * 100).status_code == 200
+    assert collect(client, [event()]).status_code == 429
+
+
+def test_collection_bounds_clock_and_sanitized_diagnostics(stack):
+    client, _ = stack
+    e = event()
+    assert collect(client, [e], "https://unauthorized.example").status_code == 403
+    assert collect(client, [e | {"project_id": "forged-project"}]).status_code == 403
+    assert collect(client, [e] * 101).status_code == 422
+    assert client.post("/v1/collect", content="x" * 140000, headers={"Origin": ORIGIN}).status_code == 413
+    assert (
+        client.post(
+            "/v1/collect", content='{"events":[],"events":[]}', headers={"Origin": ORIGIN}
+        ).status_code
+        == 400
+    )
+    response = collect(
+        client,
+        [
+            e,
+            e,
+            e | {"properties": {"email": "fictional@example.test"}},
+            event(occurred_at=iso(NOW + timedelta(minutes=10))),
+            event(occurred_at=iso(NOW - timedelta(days=8))),
+            event(tenant_id="independent"),
+        ],
+    )
+    assert [item["reason"] for item in response.json()["results"]] == [
+        None,
+        "duplicate_event_id",
+        "schema_mismatch",
+        "future_clock_skew",
+        "event_too_late",
+        "schema_mismatch",
+    ]
+    result = client.get(PREFIX + "/events", headers=login(client)).json()
+    assert result["events"][0]["event_id"] == e["event_id"]
+    assert result["events"][0]["source"] == "browser"
+    assert len(result["diagnostics"]) == 5
+    assert "fictional@example.test" not in str(result)
+
+
+def test_deletion_invalidates_raw_derived_and_late_retry(stack):
+    client, session = stack
+    token = login(client)
+    pinned = client.post(
+        PREFIX + "/stories", json={"query": FUNNEL, "annotation": "Check instrumentation"}, headers=token
+    )
+    assert pinned.status_code == 201, pinned.text
+    assert (
+        pinned.json()["fact"]["eligible"]
+        == client.post(PREFIX + "/funnels/query", json=FUNNEL, headers=token).json()["counts"][0]
+    )
+    raw = event()
+    assert collect(client, [raw]).json()["results"][0]["status"] == "accepted"
+    assert client.get(PREFIX + "/sessions/" + raw["anonymous_id"], headers=token).status_code == 404
+    deleted = client.post(
+        PREFIX + "/privacy/delete", json={"subject": raw["anonymous_id"]}, headers=token
+    ).json()
+    assert deleted["deleted_events"] == 1
+    assert collect(client, [raw]).json()["results"][0]["reason"] == "subject_deleted"
+    assert client.get(PREFIX + "/stories", headers=token).json() == []
+    with session() as db:
+        assert db.scalar(select(Event).where(Event.anonymous_id == raw["anonymous_id"])) is None
+        assert db.get(Consent, ("demo-store", raw["anonymous_id"])) is None
+    initial = client.get(PREFIX + "/overview", headers=token).json()["events"]
+    deleted = client.post(PREFIX + "/privacy/delete", json={"subject": "anon-00001"}, headers=token).json()
+    assert deleted["deleted_events"] > 0
+    assert client.get(PREFIX + "/sessions/anon-00001", headers=token).status_code == 404
+    assert (
+        client.get(PREFIX + "/overview", headers=token).json()["events"]
+        == initial - deleted["deleted_events"]
+    )
+    assert client.post(PREFIX + "/demo/reset", json={}, headers=token).status_code == 200
+    assert client.get(PREFIX + "/sessions/anon-00001", headers=token).status_code == 200
+
+
+def test_retention_cleans_browser_events_but_retains_fictional_seed(stack):
+    client, session = stack
+    item = event()
+    assert collect(client, [item]).json()["results"][0]["status"] == "accepted"
+    with session.begin() as db:
+        sweep(db, NOW + timedelta(days=31))
+    with session() as db:
+        assert db.scalar(select(Event).where(Event.anonymous_id == item["anonymous_id"])) is None
+        assert db.get(Consent, ("demo-store", item["anonymous_id"])) is None
+        assert db.scalar(select(Event).where(Event.source == "synthetic").limit(1)) is not None

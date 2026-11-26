@@ -1,0 +1,59 @@
+name: pathstory
+x-service-env: &service-env
+  DATABASE_URL: postgresql+psycopg://pathstory:${PATHSTORY_DB_PASSWORD:?Run make local to create a private .env}@db:5432/pathstory
+  PATHSTORY_SIGNING_KEY: ${PATHSTORY_SIGNING_KEY:?Run make local to create a private .env}
+  PATHSTORY_ACCOUNTS: ${PATHSTORY_ACCOUNTS:?Run make local to create a private .env}
+  PATHSTORY_WEB_ORIGINS: ${PATHSTORY_WEB_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+  PATHSTORY_COLLECT_ORIGINS: ${PATHSTORY_COLLECT_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+  PATHSTORY_EVENTS_PER_MINUTE: ${PATHSTORY_EVENTS_PER_MINUTE:-6000}
+  PATHSTORY_REPORT_EVENT_LIMIT: ${PATHSTORY_REPORT_EVENT_LIMIT:-100000}
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: pathstory
+      POSTGRES_USER: pathstory
+      POSTGRES_PASSWORD: ${PATHSTORY_DB_PASSWORD:?Run make local to create a private .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "pathstory", "-d", "pathstory"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  api:
+    image: pathstory-api:local
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment: *service-env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:${PATHSTORY_API_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  retention:
+    image: pathstory-api:local
+    pull_policy: never
+    environment: *service-env
+    command: ["python", "-m", "services.workers.retention", "--interval", "3600"]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: on-failure
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_PATHSTORY_API_URL: ${NEXT_PUBLIC_PATHSTORY_API_URL:-http://localhost:8000}
+    ports: ["127.0.0.1:${PATHSTORY_WEB_PORT:-3000}:8080"]
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  pgdata:

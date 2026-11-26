@@ -232,3 +232,5 @@ playwright-report/
 .venv/
 .env
 !.env.example
+*.tsbuildinfo
+reports/

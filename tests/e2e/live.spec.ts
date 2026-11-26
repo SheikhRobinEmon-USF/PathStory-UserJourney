@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+
+test("authorized collector receives opted-in browser events and deletes them", async ({ page }) => {
+  test.skip(process.env.PATHSTORY_LIVE_E2E !== "1", "Requires the local API and PostgreSQL");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Connect local collector" }).click();
+  await page.getByLabel("Username").fill(process.env.PATHSTORY_LIVE_USER ?? "");
+  await page.getByLabel("Password").fill(process.env.PATHSTORY_LIVE_PASSWORD ?? "");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("Local collector", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Sample store", exact: true }).click();
+  const unconsented = page.waitForRequest((request) => request.url().endsWith("/v1/collect"), { timeout: 500 }).catch(() => null);
+  await page.getByRole("button", { name: "View product Arc Side Table" }).click();
+  expect(await unconsented).toBeNull();
+  await page.getByRole("button", { name: "Enable analytics" }).click();
+  await page.getByRole("button", { name: "View product Arc Side Table" }).click();
+  const response = page.waitForResponse((result) => result.url().endsWith("/v1/collect"));
+  await page.getByRole("button", { name: "Flush events" }).click();
+  expect((await response).ok()).toBe(true);
+  await expect(page.getByRole("cell", { name: "accepted", exact: true }).first()).toBeVisible();
+  const subject = await page.getByText("Demo subject").locator("code").innerText();
+  await page.getByRole("button", { name: "Withdraw consent" }).click();
+  await page.getByRole("link", { name: "Open debugger" }).click();
+  await expect(page.locator(".event-detail")).toContainText("Browser");
+  await expect(page.locator(".event-detail pre")).toContainText(subject);
+  await page.getByRole("link", { name: "Privacy & settings", exact: true }).click();
+  await page.getByLabel("Subject identifier").fill(subject);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete subject" }).click();
+  await expect(page.getByText("Deletion complete. 2 events removed; reports recomputed.")).toBeVisible();
+  await page.getByRole("link", { name: "Events", exact: true }).click();
+  await expect(page.locator(".event-detail pre")).not.toContainText(subject);
+});

@@ -98,6 +98,6 @@ jobs:
         run: |
           export PATHSTORY_LIVE_PASSWORD="$(python3 -c 'import json; print(next(json.loads(l.split("=",1)[1])["operator"]["password"] for l in open(".env") if l.startswith("PATHSTORY_ACCOUNTS=")))')"
           echo "::add-mask::$PATHSTORY_LIVE_PASSWORD"
-          pnpm e2e --project desktop live.spec.ts
+          pnpm e2e live.spec.ts --project=desktop
       - if: always()
         run: docker compose down
