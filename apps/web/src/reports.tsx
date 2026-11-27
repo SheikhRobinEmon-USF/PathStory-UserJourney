@@ -404,7 +404,7 @@ function StoryEditor({ events, connection, project, refresh, stories, changed, q
     setSaving(true);
     try {
       if (connection) await api(`/projects/${project}/stories`, connection, { query, annotation });
-      else pinDemo(fact, annotation);
+      else await pinDemo(fact, annotation);
       feedback({ text: "Evidence story pinned." });
       setAnnotation("");
       changed();

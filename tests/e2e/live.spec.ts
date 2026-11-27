@@ -32,7 +32,7 @@ test("authorized collector receives opted-in browser events and deletes them", a
   await expect(page.locator(".event-detail pre")).not.toContainText(subject);
 });
 
-test("an admin creates a collector project and verifies its first event", async ({ page }) => {
+test("an admin creates a collector project and refreshes its event stream", async ({ page }) => {
   test.skip(process.env.PATHSTORY_LIVE_E2E !== "1", "Requires the local API and PostgreSQL");
   await page.goto("/");
   await page.getByRole("button", { name: "Connect local collector" }).click();
@@ -50,9 +50,22 @@ test("an admin creates a collector project and verifies its first event", async 
   const project = new URL(page.url()).searchParams.get("project");
   const receipt = page.waitForResponse((response) => response.url().endsWith("/v1/collect"));
   await page.getByRole("button", { name: "Send test event" }).click();
-  expect((await receipt).ok()).toBe(true);
+  const first = await receipt;
+  expect(first.ok()).toBe(true);
   await expect(page.getByText("Test event accepted.", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "Open event debugger" }).click();
   await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
   await expect(page.locator(".event-detail pre")).toContainText(project!);
+
+  const event = first.request().postDataJSON().events[0];
+  const eventId = crypto.randomUUID();
+  const second = await page.request.post(first.url(), {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { events: [{ ...event, event_id: eventId, occurred_at: new Date().toISOString() }] },
+  });
+  expect(await second.json()).toMatchObject({ results: [{ status: "accepted" }] });
+  await expect(page.getByRole("button", { name: "App opened" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Refresh events" }).click();
+  await expect(page.getByRole("button", { name: "App opened" })).toHaveCount(2);
+  await expect(page.locator(".event-detail pre")).toContainText(eventId);
 });

@@ -14,7 +14,7 @@ import { date, Empty, Heading, icons, Notice, Pending } from "./ui";
 
 type Stream = { events: ReceivedEvent[]; next_cursor: string | null; diagnostics: { id: string; status: string; reason?: string; received_at?: string }[] };
 
-export function Events({ events, project, connection, refresh }: ReportProps) {
+export function Events({ events, project, connection, refresh, refreshStream }: ReportProps & { refreshStream: () => void }) {
   const demo = useDemo();
   const [page, setPage] = useState(0);
   const [cursor, setCursor] = useState<string[]>([]);
@@ -38,7 +38,15 @@ export function Events({ events, project, connection, refresh }: ReportProps) {
   return <>
     <Heading title="Event debugger" description="Inspect the tracking contract, delivery status, and source of an event." />
     <section className="surface">
-      <div className="section-bar"><div><h2>Collector stream</h2><p>Most recent server receipts first.</p></div><Link className="button quiet" href={project === demoProject.id ? "/sample-store/" : sdkLink(project)}><Radio size={16} /> Send a test event</Link></div>
+      <div className="section-bar"><div><h2>Collector stream</h2><p>Most recent receipts first.</p></div>
+        <div className="button-row">
+          {connection && <button className="button quiet" type="button" disabled={report.loading} onClick={() => {
+            setCursor([]);
+            setSelected(undefined);
+            refreshStream();
+          }}><RefreshCw size={16} /> Refresh events</button>}
+          <Link className="button quiet" href={project === demoProject.id ? "/sample-store/" : sdkLink(project)}><Radio size={16} /> Send a test event</Link>
+        </div></div>
       <div className="switcher" aria-label="Collector stream view"><button aria-pressed={tab === "events"} onClick={() => setTab("events")}>Accepted events</button>
         <button aria-pressed={tab === "diagnostics"} onClick={() => { setTab("diagnostics"); setCursor([]); }}>Diagnostics</button></div>
       <Pending report={report} />
@@ -108,7 +116,7 @@ export function Settings({ connection, project, refresh, changed }: ReportProps 
     if (!window.confirm(`Delete all eligible records for ${subject.trim()}?`)) return;
     setBusy(true);
     try {
-      const count = connection ? (await api<{ deleted_events: number }>(`/projects/${project}/privacy/delete`, connection, { subject: subject.trim() })).deleted_events : deleteDemoSubject(subject.trim(), project);
+      const count = connection ? (await api<{ deleted_events: number }>(`/projects/${project}/privacy/delete`, connection, { subject: subject.trim() })).deleted_events : await deleteDemoSubject(subject.trim(), project);
       feedback({ text: `Deletion complete. ${count} ${count === 1 ? "event" : "events"} removed; reports recomputed.` });
       setSubject("");
       changed();
@@ -120,7 +128,7 @@ export function Settings({ connection, project, refresh, changed }: ReportProps 
     setBusy(true);
     try {
       if (connection) await api(`/projects/${project}/demo/reset`, connection, {});
-      else resetDemo();
+      else await resetDemo();
       feedback({ text: "The original demo dataset was restored." });
       setSubject("");
       changed();
@@ -183,7 +191,7 @@ export function SDK({ project, connection, onChange }: { project: AnalyticsProje
     setFeedback(undefined);
     const client = createPathStory({
       projectId: project.id, endpoint: `${connection?.endpoint ?? ""}/v1/collect`, allowedEvents: ["app_opened"],
-      transport: connection ? undefined : (events) => acceptDemo(events, project.id),
+      transport: connection ? undefined : (events, signal) => acceptDemo(events, project.id, signal),
       onDiagnostic(result) {
         if (result.status === "accepted") setFeedback({ text: "Test event accepted. Open the event debugger for its receipt." });
         if (result.status === "rejected" || result.status === "retry" || result.status === "dropped") {
@@ -245,7 +253,7 @@ function OriginSettings({ project, connection, changed }: { project: AnalyticsPr
       const values = new FormData(event.currentTarget);
       const origins = parseOrigins(String(values.get("origins") ?? ""));
       if (connection) await api(`/projects/${project.id}/origins`, connection, { allowed_origins: origins });
-      else updateLocalOrigins(project.id, origins);
+      else await updateLocalOrigins(project.id, origins);
       changed();
     } catch (cause) {
       setError((cause as Error).message);

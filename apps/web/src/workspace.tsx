@@ -3,7 +3,7 @@
 import { Activity, Boxes, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, CircleHelp, Code2, GitFork, LayoutGrid, LogIn, Menu, NotebookPen, Search, Settings2, ShieldCheck, ShoppingBag, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
-import { api, apiUrl, getConnection, setConnection, useReport, type Connection } from "./api";
+import { api, apiUrl, getConnection, setConnection, subscribeConnection, useReport, type Connection } from "./api";
 import { demoEvents, useDemo } from "./demo";
 import { collectorOrigin, demoProject, reportLink, sdkLink, subscribeToLocation, titles, type AnalyticsProject, type View } from "./navigation";
 import { Events, People, SDK, Settings } from "./operations";
@@ -36,17 +36,6 @@ const developer = [
   { key: "sdk", label: "SDK quickstart", icon: Code2 }, { key: "sample-store", label: "Sample store", icon: ShoppingBag },
   { key: "settings", label: "Privacy & settings", icon: Settings2 },
 ] as const;
-const connectionListeners = new Set<() => void>();
-function subscribeConnection(listener: () => void) {
-  connectionListeners.add(listener);
-  const timer = window.setInterval(listener, 30000);
-  return () => { window.clearInterval(timer); connectionListeners.delete(listener); };
-}
-function changeConnection(next: Connection | null) {
-  setConnection(next);
-  connectionListeners.forEach((listener) => listener());
-}
-
 export function Workspace({ view, projectId }: { view: View; projectId: string }) {
   const search = useSyncExternalStore(subscribeToLocation, () => window.location.search, () => "");
   const requestedProject = new URLSearchParams(search).get("project");
@@ -111,7 +100,7 @@ function WorkspaceContent({ view, projectId }: { view: View; projectId: string }
           <span className="mode"><i />{connection ? collectorLabel : active?.demo ? "Seeded demo" : "Browser workspace"}</span>
           <button className="icon-button" type="button" aria-label={connection ? "Disconnect collector" : apiUrl ? "Connect local collector" : "Connect collector"}
             title={connection ? "Disconnect collector" : "Connect collector"}
-            onClick={() => connection ? changeConnection(null) : setLogin(true)}><LogIn size={18} /></button>
+            onClick={() => connection ? setConnection(null) : setLogin(true)}><LogIn size={18} /></button>
           <Link href={sdkLink(projectId)} className="icon-button help-link" aria-label="SDK help"><CircleHelp size={19} /></Link>
         </div>
       </header>
@@ -125,7 +114,7 @@ function WorkspaceContent({ view, projectId }: { view: View; projectId: string }
             {view === "paths" && <Paths {...props} />}
             {view === "retention" && <Retention {...props} />}
             {view === "stories" && <Stories {...props} stories={demo.stories.filter((story) => story.fact.project_id === projectId)} changed={changed} />}
-            {view === "events" && <Events {...props} />}
+            {view === "events" && <Events {...props} refreshStream={changed} />}
             {view === "people" && <People {...props} />}
             {view === "settings" && <Settings {...props} changed={changed} />}
             {view === "sdk" && active && <SDK project={active} connection={connection} onChange={changedProjects} />}
@@ -150,7 +139,7 @@ function SignIn({ close }: { close: () => void }) {
       const endpoint = collectorOrigin(String(data.get("endpoint") ?? "").trim());
       const session = await api<Omit<Connection, "endpoint">>("/auth/token", undefined,
         { username: data.get("username"), password: data.get("password") }, undefined, endpoint);
-      changeConnection({ ...session, endpoint });
+      setConnection({ ...session, endpoint });
       close();
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }

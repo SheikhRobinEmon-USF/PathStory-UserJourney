@@ -20,6 +20,7 @@ const limit = 100;
 const batchSize = 25;
 const maxAttempts = 3;
 const sessionGap = 30 * 60 * 1000;
+type FlushRun = { promise: Promise<void>; controller?: AbortController };
 
 export function createPathStory(options: Options) {
   let consent = options.consent ?? "denied";
@@ -29,13 +30,18 @@ export function createPathStory(options: Options) {
   let userId: string | undefined;
   let lastActivity = 0;
   let lastPage: string | undefined;
-  let pending: AbortController | undefined;
+  let pending: FlushRun | undefined;
   let retryAt = 0;
   let disposed = false;
   let attempts = new Map<string, number>();
   const allowed = new Set(options.allowedEvents);
-  const report = (status: Diagnostic["status"], reason?: string, event?: EventEnvelope) =>
-    options.onDiagnostic?.({ status, reason, event });
+  function report(status: Diagnostic["status"], reason?: string, event?: EventEnvelope) {
+    try {
+      options.onDiagnostic?.({ status, reason, event: event && structuredClone(event) });
+    } catch {
+      // Keep observer code isolated from delivery state.
+    }
+  }
 
   const transport = options.transport ?? (async (batch, signal) => {
     const response = await fetch(options.endpoint, {
@@ -52,15 +58,11 @@ export function createPathStory(options: Options) {
     }
     if (!response.ok) throw new Error("Collector unavailable");
     const result = await response.json();
-    if (!Array.isArray(result.results) || result.results.length !== batch.length ||
-      result.results.some((item: Acknowledgement | null) => !item || !["accepted", "duplicate", "rejected"].includes(item.status))) {
-      throw new Error("Invalid collector acknowledgement");
-    }
-    return result.results as Acknowledgement[];
+    return result?.results as Acknowledgement[];
   });
 
   function reset() {
-    pending?.abort();
+    pending?.controller?.abort();
     pending = undefined;
     queue = [];
     attempts = new Map();
@@ -96,59 +98,84 @@ export function createPathStory(options: Options) {
       consent_category: "analytics",
     } as EventEnvelope;
     queue.push(event);
-    report("queued", undefined, structuredClone(event));
+    report("queued", undefined, event);
     if (queue.length >= batchSize) void flush();
     return true;
   }
 
-  async function flush() {
-    if (disposed || consent !== "granted" || pending || !queue.length || Date.now() < retryAt) return;
-    const controller = new AbortController();
-    pending = controller;
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    const batch = queue.slice(0, batchSize);
-    try {
-      const results = await transport(batch, controller.signal);
-      if (pending !== controller) return;
-      if (results.length !== batch.length) throw new Error("Invalid acknowledgement");
+  function flush(): Promise<void> {
+    if (pending) return pending.promise;
+    if (disposed || consent !== "granted" || !queue.length || Date.now() < retryAt) return Promise.resolve();
+    const run: FlushRun = {
+      promise: Promise.resolve().then(() => drain(run)).finally(() => {
+        if (pending === run) pending = undefined;
+      }),
+    };
+    pending = run;
+    return run.promise;
+  }
+
+  async function drain(run: FlushRun) {
+    for (let sent = 0; pending === run && queue.length && sent < limit;) {
+      const controller = new AbortController();
+      run.controller = controller;
+      const batch = queue.slice(0, Math.min(batchSize, limit - sent));
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      const canceled = new Promise<never>((_, reject) => {
+        controller.signal.addEventListener("abort", () => reject(new Error("Delivery canceled")), { once: true });
+      });
+
+      let results: Acknowledgement[];
+      try {
+        results = await Promise.race([canceled, transport(batch, controller.signal)]);
+        if (!Array.isArray(results) || results.length !== batch.length ||
+          results.some((item) => !item || !["accepted", "duplicate", "rejected"].includes(item.status))) {
+          throw new Error("Invalid acknowledgement");
+        }
+      } catch {
+        if (pending === run) deferBatch(run, batch);
+        return;
+      } finally {
+        clearTimeout(timeout);
+        run.controller = undefined;
+      }
+
+      if (pending !== run) return;
       queue.splice(0, batch.length);
       retryAt = 0;
-      batch.forEach((event, index) => {
+      sent += batch.length;
+      for (const [index, event] of batch.entries()) {
+        if (pending !== run) return;
         attempts.delete(event.event_id);
-        report(results[index].status, results[index].reason, structuredClone(event));
-      });
-    } catch {
-      if (pending !== controller) return;
-      const dropped = new Set<string>();
-      let delay = 0;
-      for (const event of batch) {
-        const count = (attempts.get(event.event_id) ?? 0) + 1;
-        if (count >= maxAttempts) {
-          attempts.delete(event.event_id);
-          dropped.add(event.event_id);
-          report("dropped", "Retry budget exhausted", structuredClone(event));
-        } else {
-          attempts.set(event.event_id, count);
-          delay = Math.max(delay, 500 * 2 ** (count - 1));
-          report("retry", "Delivery failed", structuredClone(event));
-        }
+        report(results[index].status, results[index].reason, event);
       }
-      queue = queue.filter((event) => !dropped.has(event.event_id));
-      retryAt = Date.now() + delay;
-    } finally {
-      clearTimeout(timeout);
-      if (pending === controller) pending = undefined;
+    }
+  }
+
+  function deferBatch(run: FlushRun, batch: EventEnvelope[]) {
+    const dropped = new Set<string>();
+    let delay = 0;
+    for (const event of batch) {
+      const count = (attempts.get(event.event_id) ?? 0) + 1;
+      if (count >= maxAttempts) {
+        attempts.delete(event.event_id);
+        dropped.add(event.event_id);
+      } else {
+        attempts.set(event.event_id, count);
+        delay = Math.max(delay, 500 * 2 ** (count - 1));
+      }
+    }
+    queue = queue.filter((event) => !dropped.has(event.event_id));
+    retryAt = Date.now() + delay;
+    for (const event of batch) {
+      if (pending !== run) return;
+      if (dropped.has(event.event_id)) report("dropped", "Retry budget exhausted", event);
+      else report("retry", "Delivery failed", event);
     }
   }
 
   function onVisibility() {
-    if (document.visibilityState !== "hidden" || consent !== "granted" || !queue.length) return;
-    if (!options.transport && typeof navigator.sendBeacon === "function") {
-      // Keep the batch for retry because a successful beacon call only means it was queued.
-      navigator.sendBeacon(options.endpoint, new Blob([JSON.stringify({ events: queue.slice(0, batchSize) })], { type: "text/plain" }));
-    } else {
-      void flush();
-    }
+    if (document.visibilityState === "hidden") void flush();
   }
 
   const timer = typeof document === "undefined" ? undefined : setInterval(() => void flush(), Math.max(500, options.flushIntervalMs ?? 4000));

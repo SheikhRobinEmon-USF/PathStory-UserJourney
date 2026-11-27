@@ -143,7 +143,7 @@ test("a visitor creates a fresh browser project and verifies its first event", a
   await expect(page.getByRole("heading", { name: "From app open to signup" })).toBeVisible();
   await expect(page.locator(".metric").filter({ hasText: "Accepted events" }).locator(".metric-value")).toHaveText("1");
   await page.goto(`${prefix}/events/`);
-  await expect(page.locator(".event-detail pre")).not.toContainText(project!);
+  await expect(page.locator(".event-detail pre:visible")).toContainText('"project_id": "demo-store"');
 });
 
 test("report links restore the date range and selected step, and search opens a page", async ({ page }) => {
@@ -171,4 +171,23 @@ test("report links restore the date range and selected step, and search opens a 
   await page.getByRole("searchbox", { name: "Search pages" }).fill("retention");
   await page.getByRole("searchbox", { name: "Search pages" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Retention", exact: true })).toBeVisible();
+});
+
+test("browser projects created in separate tabs are preserved and synchronized", async ({ page, context }) => {
+  const other = await context.newPage();
+  await Promise.all([page.goto("/projects/"), other.goto("/projects/")]);
+  await Promise.all([page.getByRole("button", { name: "New project" }).click(), other.getByRole("button", { name: "New project" }).click()]);
+  await Promise.all([page.getByLabel("Project name").fill("First tab project"), other.getByLabel("Project name").fill("Second tab project")]);
+  await Promise.all([page.getByRole("button", { name: "Create project" }).click(), other.getByRole("button", { name: "Create project" }).click()]);
+  for (const tab of [page, other]) {
+    await expect(tab.getByRole("heading", { name: "Tracking setup" })).toBeVisible();
+    await tab.goto("/projects/");
+    await expect(tab.getByRole("link", { name: "First tab project", exact: true })).toBeVisible();
+    await expect(tab.getByRole("link", { name: "Second tab project", exact: true })).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Project name").fill("Live cross-tab project");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(other.getByRole("link", { name: "Live cross-tab project", exact: true })).toBeVisible();
 });

@@ -30,11 +30,11 @@ export function SampleStore({ connection, onChange }: { connection: Connection |
   useEffect(() => {
     const client = createPathStory({
       projectId: "demo-store", endpoint: `${connection?.endpoint ?? ""}/v1/collect`, allowedEvents: eventNames,
-      transport: connection ? undefined : (batch) => acceptDemo(batch),
+      transport: connection ? undefined : (batch, signal) => acceptDemo(batch, undefined, signal),
       onDiagnostic(item) {
         if (item.event) setSubject(item.event.anonymous_id);
         setDiagnostics((items) => [item, ...items].slice(0, 12));
-        if (!connection) recordDiagnostic(item);
+        if (!connection) void recordDiagnostic(item);
         if (item.status === "accepted") notify.current();
       },
     });

@@ -20,7 +20,7 @@ PostHog and Amplitude already offer paths, funnels, segmentation, session replay
 1. Create demo project and obtain a **public project identifier** and restricted origin allowlist; do not embed a server write secret in browser code.
 2. Open SDK Quickstart. Install `@pathstory/web` (local workspace package) and add 3–5 explicitly permitted events, such as `product_viewed`, `add_to_cart`, `checkout_started`, `purchase_completed`.
 3. SDK initially does **not** collect behavioral events until the sample application's consent mechanism gives a valid analytics choice (depending on the applicable legal context).
-4. Track events through typed helper methods. Batch/flush with visibilitychange/sendBeacon when supported; bounded retry and queue. Don't capture typed input values or arbitrary DOM text.
+4. Track events through typed helper methods. Flush batches on visibility changes with credential-free keepalive requests. Keep retries and the queue bounded. Don't capture typed input values or arbitrary DOM text.
 5. Debug Events validates schema, event naming, property allowlist, data types, dropped events, deduplication, malformed payload and latency.
 6. View the event in the collector and trace schema version, client occurrence time, server receipt time, project and ingestion status.
 7. Withdraw consent / reset anonymous identifier / request delete; verify all related data is removed according to the demonstrated deletion flow.
@@ -110,7 +110,7 @@ analytics.reset();
 analytics.setConsent("denied");
 ```
 
-**Client behavior:** no default full autocapture, debounced page tracking for SPAs, UUID event_id for dedupe, bounded queue (e.g. 100 events / max bytes), `fetch` with retry/backoff and `sendBeacon` best-effort, configurable flush interval, drop policy visible to developer, safe unload behavior. Do not promise delivery while offline; if local storage used, encrypting purely in-browser with an exposed key does not create a secure secrets store.
+**Client behavior** includes explicit event tracking, debounced page tracking for SPAs, an event UUID for deduplication, a bounded queue, and a configurable flush interval. Use `fetch` with retry and backoff, and credential-free keepalive requests for best-effort delivery when the page is hidden. Report drops to the developer. Do not promise delivery while offline. Browser-side encryption with an exposed key does not create a secure secrets store.
 
 ### Canonical envelope (example)
 

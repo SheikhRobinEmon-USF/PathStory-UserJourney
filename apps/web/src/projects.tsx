@@ -56,7 +56,7 @@ function NewProject({ connection, close, created }: { connection: Connection | n
       const name = String(fields.get("name") ?? "").trim();
       if (!name) throw new Error("Enter a project name.");
       const origins = parseOrigins(String(fields.get("origins") ?? ""));
-      const project = connection ? await api<AnalyticsProject>("/projects", connection, { name, allowed_origins: origins }) : createLocalProject(name, origins);
+      const project = connection ? await api<AnalyticsProject>("/projects", connection, { name, allowed_origins: origins }) : await createLocalProject(name, origins);
       created(project);
     } catch (cause) {
       setError((cause as Error).message);

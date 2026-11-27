@@ -10,7 +10,10 @@ const events = (fixture as EventEnvelope[]).map((event): ReceivedEvent => ({
   ...event, received_at: new Date(Date.parse(event.occurred_at) + 1000).toISOString(), source: "synthetic",
 }));
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("contract and SDK", () => {
   it("accepts the valid fixtures and rejects all malformed fixtures", () => {
@@ -79,6 +82,7 @@ describe("contract and SDK", () => {
     for (let i = 0; i < 101; i++) sdk.track("product_viewed", { product_id: "p-12", category: "furniture" });
     expect(statuses.filter((item) => item.status === "queued")).toHaveLength(100);
     expect(statuses.some((item) => item.status === "dropped")).toBe(true);
+    await Promise.resolve();
     sdk.setConsent("denied");
     expect(send.mock.calls[0][1].aborted).toBe(true);
     sdk.setConsent("granted");
@@ -88,6 +92,62 @@ describe("contract and SDK", () => {
     expect(send.mock.calls[0][0][0].anonymous_id).not.toBe(send.mock.calls[1][0][0].anonymous_id);
     sdk.dispose();
   });
+  it("waits for all queued batches and isolates diagnostic callback failures", async () => {
+    const transport = vi.fn(async (batch: EventEnvelope[]) => batch.map(() => ({ status: "accepted" as const })));
+    const accepted: string[] = [];
+    const sdk = createPathStory({ projectId: "demo-store", endpoint: "/collect", consent: "granted", allowedEvents: defaultSteps,
+      transport, onDiagnostic(item) {
+        if (item.status === "accepted" && item.event) {
+          accepted.push(item.event.event_id);
+          throw new Error("The observer failed after receiving the event");
+        }
+      } });
+    for (let index = 0; index < 61; index++) sdk.track("product_viewed", { product_id: "p-12", category: "furniture" });
+    const flushing = sdk.flush();
+    expect(sdk.flush()).toBe(flushing);
+    await flushing;
+    expect(transport.mock.calls.map(([batch]) => batch.length)).toEqual([25, 25, 11]);
+    expect(new Set(accepted).size).toBe(61);
+    await sdk.flush();
+    expect(transport).toHaveBeenCalledTimes(3);
+    sdk.dispose();
+  });
+
+  it("allows another flush after a transport stalls past its deadline", async () => {
+    vi.useFakeTimers();
+    const transport = vi.fn(async (batch: EventEnvelope[]) => batch.map(() => ({ status: "accepted" as const })))
+      .mockImplementationOnce(() => new Promise(() => {}));
+    const sdk = createPathStory({ projectId: "demo-store", endpoint: "/collect", consent: "granted", allowedEvents: defaultSteps, transport });
+    sdk.track("product_viewed", { product_id: "p-12", category: "furniture" });
+    const flushing = sdk.flush();
+    await vi.advanceTimersByTimeAsync(8000);
+    await flushing;
+    await vi.advanceTimersByTimeAsync(500);
+    await sdk.flush();
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(transport.mock.calls[1][0][0].event_id).toBe(transport.mock.calls[0][0][0].event_id);
+    sdk.dispose();
+  });
+
+  it("uses credential-free delivery when the page becomes hidden", async () => {
+    const page = Object.assign(new EventTarget(), { visibilityState: "hidden" });
+    const fetch = vi.fn(async () => Response.json({ results: [{ status: "accepted" }] }));
+    const sendBeacon = vi.fn();
+    vi.stubGlobal("document", page);
+    vi.stubGlobal("navigator", { sendBeacon });
+    vi.stubGlobal("fetch", fetch);
+    const sdk = createPathStory({ projectId: "demo-store", endpoint: "/collect", consent: "granted", allowedEvents: defaultSteps });
+    try {
+      sdk.track("product_viewed", { product_id: "p-12", category: "furniture" });
+      page.dispatchEvent(new Event("visibilitychange"));
+      await sdk.flush();
+      expect(fetch).toHaveBeenCalledWith("/collect", expect.objectContaining({ credentials: "omit", keepalive: true }));
+      expect(sendBeacon).not.toHaveBeenCalled();
+    } finally {
+      sdk.dispose();
+    }
+  });
+
 });
 
 describe("analytical definitions", () => {

@@ -4,15 +4,24 @@ export const apiUrl = process.env.NEXT_PUBLIC_PATHSTORY_API_URL ?? "";
 export type Connection = { access_token: string; role: "viewer" | "analyst" | "admin"; expires_in: number; endpoint: string };
 let connection: Connection | null = null;
 let expiration = 0;
+let expirationTimer: ReturnType<typeof setTimeout> | undefined;
+const connectionListeners = new Set<() => void>();
 
 export function getConnection() {
-  if (connection && Date.now() >= expiration) connection = null;
-  return connection;
+  return Date.now() < expiration ? connection : null;
+}
+
+export function subscribeConnection(listener: () => void) {
+  connectionListeners.add(listener);
+  return () => { connectionListeners.delete(listener); };
 }
 
 export function setConnection(next: Connection | null) {
+  clearTimeout(expirationTimer);
   connection = next;
   expiration = next ? Date.now() + next.expires_in * 1000 : 0;
+  expirationTimer = next ? setTimeout(() => setConnection(null), next.expires_in * 1000) : undefined;
+  connectionListeners.forEach((listener) => listener());
 }
 
 export async function api<T>(path: string, auth?: Connection | null, body?: unknown, signal?: AbortSignal, endpoint = auth?.endpoint ?? apiUrl): Promise<T> {
@@ -22,12 +31,19 @@ export async function api<T>(path: string, auth?: Connection | null, body?: unkn
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  const data = await response.json();
+  if (response.status === 401 && auth && auth === connection) setConnection(null);
+
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Error(response.ok ? "The collector returned an invalid response." : `Request failed (${response.status})`);
+  }
+
   if (!response.ok) {
-    if (response.status === 401 && auth === connection) {
-      setConnection(null);
-    }
-    throw new Error(typeof data.detail === "string" ? data.detail : `Request failed (${response.status})`);
+    const detail = data && typeof data === "object" && "detail" in data ? data.detail : undefined;
+    throw new Error(typeof detail === "string" ? detail : `Request failed (${response.status})`);
   }
   return data as T;
 }
@@ -41,7 +57,7 @@ export function useReport<T>(connection: Connection | null, path: string, local:
     if (!token) return;
     const controller = new AbortController();
     api<T>(path, connection, serialized ? JSON.parse(serialized) : undefined, controller.signal)
-      .then((data) => setResult({ key: requestKey, data }))
+      .then((data) => { if (!controller.signal.aborted) setResult({ key: requestKey, data }); })
       .catch((error: Error) => { if (!controller.signal.aborted) setResult({ key: requestKey, error: error.message }); });
     return () => controller.abort();
   }, [connection, token, path, serialized, requestKey]);

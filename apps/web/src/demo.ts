@@ -15,35 +15,74 @@ type DemoState = { local: ReceivedEvent[]; removed: string[]; stories: Story[]; 
 const initial: DemoState = { local: [], removed: [], stories: [], diagnostics: [], projects: [] };
 const key = "pathstory-fictional-demo-v1";
 let current = initial;
-let initialized = false;
+let storedSnapshot: string | null | undefined;
+let memoryOnly = false;
 const listeners = new Set<() => void>();
 const fixtures = (seeded as EventEnvelope[]).map((event): ReceivedEvent => ({
   ...event, source: "synthetic", received_at: new Date(Date.parse(event.occurred_at) + 1000).toISOString(), skew_seconds: 1,
 }));
 
 function load() {
+  if (memoryOnly) return;
   try {
     const raw = window.localStorage.getItem(key);
-    current = raw ? { ...initial, ...JSON.parse(raw) } : initial;
+    if (raw === storedSnapshot) return;
+    storedSnapshot = raw;
+    const saved = raw ? JSON.parse(raw) : {};
+    current = {
+      local: Array.isArray(saved?.local) ? saved.local : [],
+      removed: Array.isArray(saved?.removed) ? saved.removed : [],
+      stories: Array.isArray(saved?.stories) ? saved.stories : [],
+      diagnostics: Array.isArray(saved?.diagnostics) ? saved.diagnostics : [],
+      projects: Array.isArray(saved?.projects) ? saved.projects : [],
+    };
   } catch {
-    current = initial;
+    if (current === initial) current = { ...initial };
   }
+}
+
+function notify() {
+  listeners.forEach((callback) => callback());
+}
+
+function onStorage(event: StorageEvent) {
+  if (event.key !== key && event.key !== null) return;
+  load();
+  notify();
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  if (!initialized) {
-    initialized = true;
+  if (!listeners.size) {
     load();
-    queueMicrotask(() => listeners.forEach((callback) => callback()));
+    window.addEventListener("storage", onStorage);
   }
-  return () => { listeners.delete(listener); };
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) window.removeEventListener("storage", onStorage);
+  };
 }
 
-function update(state: DemoState) {
-  current = state;
-  try { window.localStorage.setItem(key, JSON.stringify(state)); } catch { /* Browser storage is optional. */ }
-  listeners.forEach((listener) => listener());
+function update<T>(change: (state: DemoState) => [DemoState, T], signal?: AbortSignal): Promise<T> {
+  function commit() {
+    signal?.throwIfAborted();
+    load();
+    const [next, result] = change(current);
+    const snapshot = JSON.stringify(next);
+    current = next;
+    try {
+      window.localStorage.setItem(key, snapshot);
+      storedSnapshot = snapshot;
+      memoryOnly = false;
+    } catch {
+      memoryOnly = true;
+    }
+    notify();
+    return result;
+  }
+
+  // Browsers that share this origin serialize the read and write with the same lock.
+  return navigator.locks ? navigator.locks.request(key, { signal }, commit) : Promise.resolve().then(commit);
 }
 
 export const useDemo = () => useSyncExternalStore(subscribe, () => current, () => initial);
@@ -58,58 +97,67 @@ export function demoEvents(state: DemoState, project = demoProject.id) {
     .filter((event) => !state.removed.includes(subjectKey(project, event.anonymous_id)));
 }
 
-export function createLocalProject(name: string, origins: string[]): AnalyticsProject {
-  if (current.projects.length >= 12) throw new Error("This browser has reached its project limit.");
-  const project = { id: `project-${crypto.randomUUID().replaceAll("-", "")}`, name, allowed_origins: origins, demo: false };
-  update({ ...current, projects: [...current.projects, project] });
-  return project;
+export function createLocalProject(name: string, origins: string[]): Promise<AnalyticsProject> {
+  return update((state) => {
+    if (state.projects.length >= 12) throw new Error("This browser has reached its project limit.");
+    const project = { id: `project-${crypto.randomUUID().replaceAll("-", "")}`, name, allowed_origins: origins, demo: false };
+    return [{ ...state, projects: [...state.projects, project] }, project];
+  });
 }
 
 export function updateLocalOrigins(id: string, origins: string[]) {
-  update({ ...current, projects: current.projects.map((project) => project.id === id ? { ...project, allowed_origins: origins } : project) });
+  return update((state) => [{
+    ...state, projects: state.projects.map((project) => project.id === id ? { ...project, allowed_origins: origins } : project),
+  }, undefined]);
 }
 
-export function acceptDemo(batch: EventEnvelope[], project = demoProject.id): Promise<Acknowledgement[]> {
-  const ids = new Set(current.local.map((event) => event.event_id));
-  const additions: ReceivedEvent[] = [];
-  const results = batch.map((event): Acknowledgement => {
-    if (!validEnvelope(event)) return { status: "rejected", reason: "schema_mismatch" };
-    if (event.project_id !== project || (project !== demoProject.id && !current.projects.some((item) => item.id === project))) return { status: "rejected", reason: "project_mismatch" };
-    if (current.removed.includes(subjectKey(project, event.anonymous_id))) return { status: "rejected", reason: "subject_deleted" };
-    if (current.local.length + additions.length >= 2000) return { status: "rejected", reason: "local_demo_limit" };
-    if (ids.has(event.event_id)) return { status: "duplicate", reason: "duplicate_event_id" };
-    ids.add(event.event_id);
-    const now = new Date();
-    additions.push({ ...event, source: "synthetic", received_at: now.toISOString(),
-      skew_seconds: Math.trunc((now.getTime() - Date.parse(event.occurred_at)) / 1000) });
-    return { status: "accepted" };
-  });
-  update({ ...current, local: [...current.local, ...additions] });
-  return Promise.resolve(results);
+export function acceptDemo(batch: EventEnvelope[], project = demoProject.id, signal?: AbortSignal): Promise<Acknowledgement[]> {
+  return update((state) => {
+    const ids = new Set(state.local.map((event) => event.event_id));
+    const additions: ReceivedEvent[] = [];
+    const results = batch.map((event): Acknowledgement => {
+      if (!validEnvelope(event)) return { status: "rejected", reason: "schema_mismatch" };
+      if (event.project_id !== project || (project !== demoProject.id && !state.projects.some((item) => item.id === project))) return { status: "rejected", reason: "project_mismatch" };
+      if (state.removed.includes(subjectKey(project, event.anonymous_id))) return { status: "rejected", reason: "subject_deleted" };
+      if (ids.has(event.event_id)) return { status: "duplicate", reason: "duplicate_event_id" };
+      if (state.local.length + additions.length >= 2000) return { status: "rejected", reason: "local_demo_limit" };
+      ids.add(event.event_id);
+      const now = new Date();
+      additions.push({ ...event, source: "synthetic", received_at: now.toISOString(),
+        skew_seconds: Math.trunc((now.getTime() - Date.parse(event.occurred_at)) / 1000) });
+      return { status: "accepted" };
+    });
+    return [{ ...state, local: [...state.local, ...additions] }, results];
+  }, signal);
 }
 
-export function recordDiagnostic(item: Diagnostic, project = demoProject.id) {
+export async function recordDiagnostic(item: Diagnostic, project = demoProject.id) {
   if (item.status !== "rejected" && item.status !== "duplicate" && item.status !== "dropped") return;
-  update({ ...current, diagnostics: [{ status: item.status, reason: item.reason, project }, ...current.diagnostics].slice(0, 25) });
+  await update((state) => [{
+    ...state, diagnostics: [{ status: item.status, reason: item.reason, project }, ...state.diagnostics].slice(0, 25),
+  }, undefined]);
 }
 
 export function resetDemo() {
-  update({ ...current,
-    local: current.local.filter((event) => event.project_id !== demoProject.id),
-    removed: current.removed.filter((subject) => subject.includes(":")),
-    stories: current.stories.filter((story) => story.fact.project_id !== demoProject.id),
-    diagnostics: current.diagnostics.filter((item) => item.project && item.project !== demoProject.id),
-  });
+  return update((state) => [{
+    ...state,
+    local: state.local.filter((event) => event.project_id !== demoProject.id),
+    removed: state.removed.filter((subject) => subject.includes(":")),
+    stories: state.stories.filter((story) => story.fact.project_id !== demoProject.id),
+    diagnostics: state.diagnostics.filter((item) => item.project && item.project !== demoProject.id),
+  }, undefined]);
 }
 
 export function deleteDemoSubject(subject: string, project = demoProject.id) {
-  const linked = new Set([subject]);
-  for (const event of current.local) if (event.project_id === project && event.user_id === subject) linked.add(event.anonymous_id);
-  const affected = demoEvents(current, project).filter((event) => linked.has(event.anonymous_id));
-  update({ ...current, removed: [...new Set([...current.removed, ...[...linked].map((id) => subjectKey(project, id))])],
-    local: current.local.filter((event) => event.project_id !== project || !linked.has(event.anonymous_id)),
-    stories: current.stories.filter((story) => story.fact.project_id !== project || !affected.some((event) => inWindow(event, story.fact.query))) });
-  return affected.length;
+  return update((state) => {
+    const linked = new Set([subject]);
+    for (const event of state.local) if (event.project_id === project && event.user_id === subject) linked.add(event.anonymous_id);
+    const affected = demoEvents(state, project).filter((event) => linked.has(event.anonymous_id));
+    return [{ ...state, removed: [...new Set([...state.removed, ...[...linked].map((id) => subjectKey(project, id))])],
+      local: state.local.filter((event) => event.project_id !== project || !linked.has(event.anonymous_id)),
+      stories: state.stories.filter((story) => story.fact.project_id !== project || !affected.some((event) => inWindow(event, story.fact.query))),
+    }, affected.length];
+  });
 }
 
 export function localJourneys(state: DemoState, id: string) {
@@ -117,9 +165,10 @@ export function localJourneys(state: DemoState, id: string) {
 }
 
 export function pinDemo(fact: Fact, annotation: string) {
-  if (fact.eligible === null) throw new Error("Cohort is below the publication threshold");
-  if (current.stories.filter((story) => story.fact.project_id === fact.project_id).length >= 50) throw new Error("Story limit reached");
-  const story = { id: crypto.randomUUID(), fact, annotation: annotation.trim(), created_at: new Date().toISOString() };
-  update({ ...current, stories: [story, ...current.stories] });
-  return story;
+  return update((state) => {
+    if (fact.eligible === null) throw new Error("Cohort is below the publication threshold");
+    if (state.stories.filter((story) => story.fact.project_id === fact.project_id).length >= 50) throw new Error("Story limit reached");
+    const story = { id: crypto.randomUUID(), fact, annotation: annotation.trim(), created_at: new Date().toISOString() };
+    return [{ ...state, stories: [story, ...state.stories] }, story];
+  });
 }
