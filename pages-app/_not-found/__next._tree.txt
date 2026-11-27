@@ -1,0 +1,4 @@
+:HL["/PathStory-UserJourney/pages-app/_next/static/chunks/0bxq1s9hovg4y.css","style"]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
+0:{"b":"dnlo3Lzbqm49WHe6UD3rx","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
