@@ -1,46 +1,53 @@
 "use client";
 
-import { ArrowRight, BookOpen, CalendarDays, ChartNoAxesColumnIncreasing, CircleDot, Clock3, Download, FileText, GitBranch, Layers3, ListFilter, Plus, Route, UsersRound, X } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, ChartNoAxesColumnIncreasing, CheckCircle2, Clock3, Download, FileText, GitBranch, Layers3, ListFilter, Plus, Route, Share2, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
-  defaultSteps, demoWindow, eventLabels, eventNames, formatRate, funnel, overview, paths, retention, storyText,
+  activationSteps, defaultSteps, demoWindow, eventLabels, eventNames, formatRate, funnel, overview, paths, retention, storyText,
   type Entity, type EventName, type FunnelQuery, type PathQuery, type ReceivedEvent, type RetentionQuery,
   type Segment, type Window, type Story,
 } from "../../../packages/analytics";
 import { api, useReport, type Connection } from "./api";
+import { ActivityChart } from "./activity-chart";
 import { pinDemo } from "./demo";
-import { reportLink } from "./navigation";
-import { date, Empty, Evidence, exportFact, Heading, icons, JourneyMap, Notice, number, Pending, Progress, rangeLabel, Sparkline } from "./ui";
+import { demoProject, reportLink, sdkLink, subscribeToLocation } from "./navigation";
+import { date, Empty, Evidence, exportFact, Heading, icons, JourneyMap, Notice, number, Pending, Progress, rangeLabel } from "./ui";
+import { ShareReport } from "./workspace-dialog";
 
 export type ReportProps = { project: string; events: ReceivedEvent[]; connection: Connection | null; refresh: number };
 const defaultQuery: FunnelQuery = { ...demoWindow, steps: defaultSteps, minutes: 30, entity: "session", segment: "all" };
 const descriptions = {
-  overview: "Follow the moments that move shoppers from browsing to buying.",
+  overview: "See where sessions convert, where they drop off, and the events behind each step.",
   funnels: "Define a sequence and measure how many eligible journeys finish it.",
   paths: "Explore the event sequences before and after a selected moment.",
   retention: "Measure when anonymous visitors return after their first qualifying event.",
   stories: "Turn verified funnel counts into a report you can save and share.",
 };
 
-function defaultWindow(params: URLSearchParams): Window {
+function recentWindow(days = 7): Window {
+  const now = Date.now();
+  return { start: new Date(now - days * 86400000).toISOString(), end: new Date(now).toISOString() };
+}
+
+function defaultWindow(params: URLSearchParams, project = demoProject.id): Window {
   const start = params.get("start");
   const end = params.get("end");
   if (start && end && Number.isFinite(Date.parse(start)) && Number.isFinite(Date.parse(end)) &&
       Date.parse(start) < Date.parse(end) && Date.parse(end) - Date.parse(start) <= 93 * 86400000) {
     return { start: new Date(start).toISOString(), end: new Date(end).toISOString() };
   }
-  return demoWindow;
+  return project === demoProject.id ? demoWindow : recentWindow();
 }
 
-function initialQuery(params: URLSearchParams): FunnelQuery {
+function initialQuery(params: URLSearchParams, project = demoProject.id): FunnelQuery {
   const steps = params.getAll("step").filter((step): step is EventName => eventNames.includes(step as EventName));
   const requestedMinutes = Number(params.get("minutes"));
   const segment = params.get("segment");
   return {
-    ...defaultQuery, ...defaultWindow(params),
-    steps: steps.length >= 2 && steps.length <= 6 ? steps : defaultSteps,
+    ...defaultQuery, ...defaultWindow(params, project),
+    steps: steps.length >= 2 && steps.length <= 6 ? steps : project === demoProject.id ? defaultSteps : activationSteps,
     minutes: Number.isInteger(requestedMinutes) && requestedMinutes > 0 && requestedMinutes <= 1440 ? requestedMinutes : 30,
     entity: params.get("entity") === "visitor" ? "visitor" : "session",
     segment: (segment === "lighting" || segment === "furniture" || segment === "textiles") &&
@@ -64,30 +71,46 @@ function pathParams(query: FunnelQuery, index: number) {
   return new URLSearchParams({ anchor: query.steps[Math.max(0, index - 1)], start: query.start, end: query.end });
 }
 
-function DateRange({ window, update }: { window: Window; update: (window: Window) => void }) {
+const subscribeToHydration = () => () => {};
+
+function DateRange({ window, update, project = demoProject.id }: { window: Window; update: (window: Window) => void; project?: string }) {
+  const ready = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const demo = project === demoProject.id;
+  const days = (Date.parse(window.end) - Date.parse(window.start)) / 86400000;
   const current = window.start === demoWindow.start && window.end === demoWindow.end ? "demo" :
-    window.start === "2026-11-08T00:00:00.000Z" && window.end === demoWindow.end ? "second" : "custom";
+    window.start === "2026-11-08T00:00:00.000Z" && window.end === demoWindow.end ? "second" :
+    days === 7 && !demo ? "latest" : days === 30 && !demo ? "month" : "custom";
   return <label className="date-range"><CalendarDays size={16} /><span className="sr-only">Report date range</span>
-    <select value={current} onChange={(event) => {
+    <select value={current} disabled={!ready} onChange={(event) => {
       const value = event.target.value;
       if (value === "demo") update(demoWindow);
       if (value === "second") update({ ...demoWindow, start: "2026-11-08T00:00:00.000Z" });
-      if (value === "latest") {
-        const now = Date.now();
-        update({ start: new Date(now - 7 * 86400000).toISOString(), end: new Date(now).toISOString() });
-      }
+      if (value === "latest") update(recentWindow());
+      if (value === "month") update(recentWindow(30));
     }}>
-      <option value="demo">Nov 1 – 14, 2026</option>
-      <option value="second">Nov 8 – 14, 2026</option>
+      {demo && <><option value="demo">Nov 1 – 14, 2026</option><option value="second">Nov 8 – 14, 2026</option></>}
       <option value="latest">Last 7 days</option>
+      {!demo && <option value="month">Last 30 days</option>}
       {current === "custom" && <option value="custom">{rangeLabel(window)}</option>}
     </select></label>;
 }
 
-export function Overview({ events, connection, project, refresh }: ReportProps) {
-  const [query, setQuery] = useState(defaultQuery);
-  const [selected, select] = useState(2);
-  const [compare, setCompare] = useState(false);
+export function Overview(props: ReportProps) {
+  const search = useSyncExternalStore(subscribeToLocation, () => window.location.search, () => "");
+  return <OverviewReport key={search} {...props} params={new URLSearchParams(search)} />;
+}
+
+function OverviewReport({ events, connection, project, refresh, params }: ReportProps & { params: URLSearchParams }) {
+  const sample = project === demoProject.id;
+  const [query, setQuery] = useState<FunnelQuery>(() => ({
+    ...defaultQuery, ...defaultWindow(params, project), steps: sample ? defaultSteps : activationSteps,
+  }));
+  const [selected, select] = useState(() => {
+    const focus = Number(params.get("focus") ?? 2);
+    return Number.isInteger(focus) && focus >= 0 && focus < query.steps.length ? focus : 2;
+  });
+  const [compare, setCompare] = useState(params.get("compare") === "1");
+  const [shareUrl, setShareUrl] = useState("");
   const report = useReport(connection, `/projects/${project}/funnels/query`,
     useMemo(() => funnel(events, query, undefined, project), [events, query, project]), query, refresh);
   const { start, end } = query;
@@ -96,13 +119,52 @@ export function Overview({ events, connection, project, refresh }: ReportProps) 
     useMemo(() => overview(events, dataWindow), [events, dataWindow]), undefined, refresh);
   const summary = health.data;
   const active = report.data;
+  const fact = active?.fact;
+  const hasCohort = fact?.eligible != null;
+
+  function share() {
+    const url = new URL(window.location.href);
+    const linkedProject = url.searchParams.get("project");
+    url.search = new URLSearchParams({ start, end, focus: String(selected),
+      ...(linkedProject ? { project: linkedProject } : {}), ...(compare ? { compare: "1" } : {}),
+    }).toString();
+    url.hash = "";
+    setShareUrl(url.toString());
+  }
+
   return <>
-    <Heading title="Journey overview" description={descriptions.overview}>
-      <DateRange window={query} update={(window) => setQuery({ ...query, ...window })} />
-    </Heading>
+    <section className="overview-hero" aria-labelledby="overview-heading">
+      <div className="hero-copy">
+        <span className="hero-kicker"><Route size={17} /> Journey analytics</span>
+        <h1 id="overview-heading">Journey overview</h1>
+        <p>{descriptions.overview}</p>
+        {sample && <Link className="hero-setup" href="/projects/">Set up a project <ArrowRight size={15} /></Link>}
+      </div>
+      {active && hasCohort && <JourneyRibbon counts={active.counts} />}
+      <div className="hero-stat">
+        <span>{sample ? "Checkout conversion" : "Signup conversion"}</span>
+        <strong>{formatRate(fact?.conversion_rate ?? null)}</strong>
+        <small>{hasCohort ? `${number(fact.completed)} of ${number(fact.eligible)} eligible sessions` : "Eligible sessions needed"}</small>
+      </div>
+    </section>
+    <section className="activity-section">
+      <div className="plain-heading overview-toolbar"><div><h2>Activity summary</h2><p>{rangeLabel(query)} <span className="separator">·</span> UTC</p></div>
+        <div className="button-row">
+          <DateRange window={query} project={project} update={(window) => setQuery({ ...query, ...window })} />
+          <button className="button quiet" type="button" aria-haspopup="dialog" onClick={share}><Share2 size={16} /> Share report</button>
+        </div>
+      </div>
+      <Pending report={health} />
+      {summary && <div className="metric-grid">
+        <Metric icon={<UsersRound size={18} />} label="Anonymous visitors" value={number(summary.visitors)} detail="Distinct browser IDs" />
+        <Metric icon={<Layers3 size={18} />} label="Sessions" value={number(summary.sessions)} detail="30-minute inactivity gap" />
+        <Metric icon={<ChartNoAxesColumnIncreasing size={18} />} label="Accepted events" value={number(summary.events)} detail="Validated and deduplicated" />
+        <Metric icon={<CheckCircle2 size={18} />} label="Completed sessions" value={number(fact?.completed ?? null)} detail={sample ? "Reached the final checkout step" : "Reached the final signup step"} />
+      </div>}
+    </section>
     <section className="surface map-surface">
       <div className="section-bar">
-        <div><h2>From browse to purchase</h2><p>Retail checkout journey <span className="separator">·</span> {query.minutes}-minute conversion window</p></div>
+        <div><h2>{sample ? "From browse to purchase" : "From app open to signup"}</h2><p>{sample ? "Fictional checkout journey" : "Activation funnel"} <span className="separator">·</span> {query.minutes}-minute conversion window</p></div>
         <Link className="button quiet" href={reportLink(project, "funnels", queryParams(query))}><ListFilter size={16} /> Edit funnel</Link>
       </div>
       <Pending report={report} />
@@ -114,22 +176,46 @@ export function Overview({ events, connection, project, refresh }: ReportProps) 
         <Evidence {...active} steps={query.steps} selected={selected} pathHref={reportLink(project, "paths", pathParams(query, selected))} storyHref={reportLink(project, "stories", storyParams(query, selected))} />
       </div>}
     </section>
-    <section className="activity-section">
-      <div className="plain-heading"><div><h2>Activity summary</h2><p>{rangeLabel(query)} <span className="separator">·</span> UTC</p></div>
-        <div className="button-row"><button className="button quiet" onClick={() => setCompare(!compare)} aria-expanded={compare}>Compare previous period</button>
-        <Link className="text-link" href={reportLink(project, "events")}>Inspect events <ArrowRight size={15} /></Link></div></div>
-      <Pending report={health} />
-      {summary && <div className="metric-grid">
-        <Metric icon={<UsersRound size={17} />} label="Anonymous visitors" value={number(summary.visitors)} detail="Distinct browser IDs" />
-        <Metric icon={<Layers3 size={17} />} label="Sessions" value={number(summary.sessions)} detail="30-minute inactivity gap" />
-        <Metric icon={<ChartNoAxesColumnIncreasing size={17} />} label="Accepted events" value={number(summary.events)} detail="Validated and deduplicated" spark={summary.days.map((item) => item.count)} />
-        <Metric icon={<CircleDot size={17} />} label="Journey conversion" value={formatRate(active?.fact.conversion_rate ?? null)}
-          detail={active?.fact.eligible ? `${number(active.fact.completed)} / ${number(active.fact.eligible)} eligible sessions` : "Complete / eligible sessions"} />
-      </div>}
-      {compare && <Comparison events={events} connection={connection} project={project} refresh={refresh} window={dataWindow} current={summary} />}
+    {summary && <ActivityChart days={summary.days} window={dataWindow} />}
+    <div className="report-actions">
+      <button className="button quiet" onClick={() => setCompare(!compare)} aria-expanded={compare}>Compare previous period</button>
+      <Link className="text-link" href={reportLink(project, "events")}>Inspect events <ArrowRight size={15} /></Link>
+    </div>
+    {compare && <Comparison events={events} connection={connection} project={project} refresh={refresh} window={dataWindow} current={summary} />}
+    <section className="surface guidance"><div className="guidance-icon"><BookOpen size={19} /></div>
+      <div><h2>Instrument your first event</h2><p>{sample ? "Use the SDK to add consent-aware tracking to an app." : "Copy your project settings and verify your first event."}</p></div>
+      <Link className="button quiet" href={sdkLink(project)}>{sample ? "SDK quickstart" : "Tracking setup"} <ArrowRight size={16} /></Link>
     </section>
-    <section className="surface guidance"><div className="guidance-icon"><BookOpen size={19} /></div><div><h2>Instrument your first event</h2><p>Run the sample storefront and trace an event through consent, validation, and delivery.</p></div><Link className="button quiet" href="/sdk/">SDK quickstart <ArrowRight size={16} /></Link></section>
+    {shareUrl && <ShareReport close={() => setShareUrl("")} url={shareUrl} accessNote={sample ? undefined : connection ? "Recipients need access to the same collector project." : "This project’s data stays in this browser."} />}
   </>;
+}
+
+function JourneyRibbon({ counts }: { counts: (number | null)[] }) {
+  const gradientId = useId();
+  const start = Math.max(counts[0] ?? 1, 1);
+  const points = counts.map((count, index) => ({
+    x: 32 + index * 108, y: 40 + (1 - (count ?? 0) / start) * 86, thickness: 10 + (count ?? 0) / start * 40,
+  }));
+  const band = (side: 1 | -1, inner = 1) => {
+    const ordered = side === 1 ? points : [...points].reverse();
+    const y = (point: (typeof points)[number]) => point.y + side * point.thickness * inner;
+    return ordered.map((point, index) => {
+      if (index === 0) return `${side === 1 ? "M" : "L"}${point.x},${y(point)}`;
+      const previous = ordered[index - 1];
+      const mid = (point.x + previous.x) / 2;
+      return `C${mid},${y(previous)} ${mid},${y(point)} ${point.x},${y(point)}`;
+    }).join(" ");
+  };
+  return <svg className="journey-ribbon" viewBox="0 0 400 196" aria-hidden="true">
+    <defs><linearGradient id={gradientId} x2="1" y2="1"><stop stopColor="#56d6ac" stopOpacity=".32" /><stop offset="1" stopColor="#b1f7d8" stopOpacity=".09" /></linearGradient></defs>
+    <path d={`${band(1)} ${band(-1)}Z`} fill={`url(#${gradientId})`} stroke="#6ad0b0" strokeOpacity=".38" />
+    <path d={`${band(1, .54)} ${band(-1, .54)}Z`} fill={`url(#${gradientId})`} stroke="#76e1bb" strokeOpacity=".38" />
+    <path d={band(1, 0)} fill="none" stroke="#8be5c7" strokeDasharray="3 5" strokeOpacity=".72" />
+    {points.map(({ x, y, thickness }) => <g key={x}>
+      <line x1={x} y1={y - thickness - 9} x2={x} y2="183" stroke="#86e8c4" strokeOpacity=".22" strokeDasharray="2 6" />
+      <circle cx={x} cy={y} r="8" fill="#92eec7" fillOpacity=".20" /><circle cx={x} cy={y} r="3.2" fill="#b9f9dd" />
+    </g>)}
+  </svg>;
 }
 
 function Comparison({ events, connection, project, refresh, window, current }: ReportProps & { window: Window; current?: ReturnType<typeof overview> }) {
@@ -152,9 +238,9 @@ function Comparison({ events, connection, project, refresh, window, current }: R
   </section>;
 }
 
-function Metric({ icon, label, value, detail, spark }: { icon: ReactNode; label: string; value: string; detail: string; spark?: number[] }) {
-  return <article className="surface metric"><div className="metric-title">{icon}<h3>{label}</h3></div><div className="metric-value">{value}</div>
-    {spark && spark.length > 1 && <Sparkline values={spark} />}<p>{detail}</p></article>;
+function Metric({ icon, label, value, detail }: { icon: ReactNode; label: string; value: string; detail: string }) {
+  return <article className="surface metric"><div className="metric-title"><h3>{label}</h3><span>{icon}</span></div>
+    <div className="metric-value">{value}</div><p>{detail}</p></article>;
 }
 
 function EventSelect({ value, change, options = eventNames, label }: { value: EventName; change: (value: EventName) => void; options?: EventName[]; label?: string }) {
@@ -164,7 +250,7 @@ function EventSelect({ value, change, options = eventNames, label }: { value: Ev
 
 export function Funnels(props: ReportProps) {
   const params = useSearchParams();
-  return <FunnelBuilder key={params.toString()} {...props} initial={initialQuery(params)} />;
+  return <FunnelBuilder key={params.toString()} {...props} initial={initialQuery(params, props.project)} />;
 }
 
 function FunnelBuilder({ events, connection, project, refresh, initial }: ReportProps & { initial: FunnelQuery }) {
@@ -178,7 +264,7 @@ function FunnelBuilder({ events, connection, project, refresh, initial }: Report
     setQuery({ ...query, steps, segment: ["product_viewed", "add_to_cart"].includes(steps[0]) ? query.segment : "all" });
   }
   return <>
-    <Heading title="Funnels" description={descriptions.funnels}><DateRange window={query} update={(window) => setQuery({ ...query, ...window })} /></Heading>
+    <Heading title="Funnels" description={descriptions.funnels}><DateRange window={query} project={project} update={(window) => setQuery({ ...query, ...window })} /></Heading>
     <section className="surface editor"><div className="section-bar"><div><h2>Funnel definition</h2><p>Events must occur in this order.</p></div></div>
       <div className="editor-body">
         <div className="field-grid">
@@ -197,7 +283,7 @@ function FunnelBuilder({ events, connection, project, refresh, initial }: Report
           <button className="icon-button" type="button" aria-label={`Remove step ${index + 1}`} disabled={query.steps.length <= 2}
             onClick={() => updateSteps(query.steps.filter((_, i) => i !== index))}><X size={16} /></button>
         </div>)}
-        <button className="button quiet" type="button" disabled={query.steps.length >= 6} onClick={() => updateSteps([...query.steps, "purchase_completed"])}><Plus size={15} /> Add step</button>
+        <button className="button quiet" type="button" disabled={query.steps.length >= 6} onClick={() => updateSteps([...query.steps, project === demoProject.id ? "purchase_completed" : "signup_completed"])}><Plus size={15} /> Add step</button>
         </div>
       </div>
     </section>
@@ -220,11 +306,11 @@ export function Paths(props: ReportProps) {
 
 function PathBuilder({ events, connection, project, refresh, initial }: ReportProps & { initial: URLSearchParams }) {
   const requested = initial.get("anchor") as EventName;
-  const [query, setQuery] = useState<PathQuery>({ ...defaultWindow(initial),
-    anchor: eventNames.includes(requested) && requested !== "page_viewed" ? requested : "checkout_started", direction: "after", depth: 3, minimum: 5 });
+  const [query, setQuery] = useState<PathQuery>({ ...defaultWindow(initial, project),
+    anchor: eventNames.includes(requested) && requested !== "page_viewed" ? requested : project === demoProject.id ? "checkout_started" : "app_opened", direction: "after", depth: 3, minimum: 5 });
   const data = useReport(connection, `/projects/${project}/paths/query`, useMemo(() => paths(events, query), [events, query]), query, refresh);
   return <>
-    <Heading title="Journey paths" description={descriptions.paths}><DateRange window={query} update={(window) => setQuery({ ...query, ...window })} /></Heading>
+    <Heading title="Journey paths" description={descriptions.paths}><DateRange window={query} project={project} update={(window) => setQuery({ ...query, ...window })} /></Heading>
     <section className="surface editor"><div className="section-bar"><div><h2>Path definition</h2><p>One anchor per session. Page views are filtered from transitions.</p></div></div>
       <div className="editor-body field-grid path-fields">
         <label>Anchor event<EventSelect value={query.anchor} change={(anchor) => setQuery({ ...query, anchor })} options={eventNames.filter((name) => name !== "page_viewed")} /></label>
@@ -272,11 +358,15 @@ function PathGraph({ edges }: { edges: ReturnType<typeof paths>["edges"] }) {
 }
 
 export function Retention({ events, connection, project, refresh }: ReportProps) {
-  const [query, setQuery] = useState<RetentionQuery>({ ...demoWindow, cohort: "product_viewed", returning: "product_viewed", interval: "day" });
+  const [query, setQuery] = useState<RetentionQuery>({
+    ...defaultWindow(new URLSearchParams(), project),
+    cohort: project === demoProject.id ? "product_viewed" : "app_opened",
+    returning: project === demoProject.id ? "product_viewed" : "app_opened", interval: "day",
+  });
   const data = useReport(connection, `/projects/${project}/retention/query`, useMemo(() => retention(events, query), [events, query]), query, refresh);
   const size = query.interval === "day" ? 7 : 4;
   return <>
-    <Heading title="Retention" description={descriptions.retention}><DateRange window={query} update={(window) => setQuery({ ...query, ...window })} /></Heading>
+    <Heading title="Retention" description={descriptions.retention}><DateRange window={query} project={project} update={(window) => setQuery({ ...query, ...window })} /></Heading>
     <section className="surface editor"><div className="section-bar"><div><h2>Cohort definition</h2><p>Each visitor joins the cohort of their first observed entry event.</p></div></div>
       <div className="editor-body field-grid"><label>Entry event<EventSelect value={query.cohort} change={(cohort) => setQuery({ ...query, cohort })} /></label>
         <label>Return event<EventSelect value={query.returning} change={(returning) => setQuery({ ...query, returning })} /></label>
@@ -296,7 +386,7 @@ export function Retention({ events, connection, project, refresh }: ReportProps)
 
 export function Stories(props: ReportProps & { stories: Story[]; changed: () => void }) {
   const params = useSearchParams();
-  return <StoryEditor key={params.toString()} {...props} query={initialQuery(params)} focus={Number(params.get("focus"))} />;
+  return <StoryEditor key={params.toString()} {...props} query={initialQuery(params, props.project)} focus={Number(params.get("focus"))} />;
 }
 
 function StoryEditor({ events, connection, project, refresh, stories, changed, query, focus }: ReportProps & { stories: Story[]; changed: () => void; query: FunnelQuery; focus: number }) {
@@ -313,7 +403,7 @@ function StoryEditor({ events, connection, project, refresh, stories, changed, q
     if (!fact || fact.eligible === null) return;
     setSaving(true);
     try {
-      if (connection) await api(`/projects/${project}/stories`, connection.access_token, { query, annotation });
+      if (connection) await api(`/projects/${project}/stories`, connection, { query, annotation });
       else pinDemo(fact, annotation);
       feedback({ text: "Evidence story pinned." });
       setAnnotation("");
@@ -333,8 +423,8 @@ function StoryEditor({ events, connection, project, refresh, stories, changed, q
         {steps && fact.eligible && <div className="story-bars">{query.steps.map((step, index) => { const Icon = icons[step];
           return <div key={`${step}-${index}`}><span><Icon size={15} />{eventLabels[step]}</span><Progress value={(steps[index] ?? 0) / fact.eligible!} /><b>{number(steps[index])}</b></div>;
         })}</div>}
-        <h4>Alternative explanation</h4><p>A session may end or the next event may be missing from the tracking plan. The sequence gives no evidence of a shopper’s intent.</p>
-        <h4>Next experiment</h4><p>Verify the expected event sequence on a controlled checkout and compare the logs with the tracking plan.</p>
+        <h4>Alternative explanation</h4><p>A session may end or the next event may be missing from the tracking plan. The sequence gives no evidence of a visitor’s intent.</p>
+        <h4>Next experiment</h4><p>Verify the expected event sequence on a controlled session and compare the logs with the tracking plan.</p>
         <Link className="text-link" href={reportLink(project, "funnels", queryParams(query))}><GitBranch size={17} /> Reopen source query</Link>
       </article><aside className="story-provenance"><h3>Fact ledger</h3><dl><dt>Query version</dt><dd>{fact.query_version}</dd><dt>Fact ID</dt><dd>{fact.id}</dd><dt>Source events</dt><dd>{number(fact.source_event_count)}</dd>
         <dt>Last receipt in window</dt><dd>{fact.source_watermark ?? "Unavailable"}</dd></dl>

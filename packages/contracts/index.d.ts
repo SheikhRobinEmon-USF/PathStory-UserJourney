@@ -7,6 +7,9 @@ export interface EventProperties {
   checkout_started: Checkout;
   purchase_completed: Checkout;
   shipping_viewed: Record<string, never>;
+  app_opened: Record<string, never>;
+  signup_started: Record<string, never>;
+  signup_completed: Record<string, never>;
 }
 export type EventName = keyof EventProperties;
 export type EventEnvelope = {

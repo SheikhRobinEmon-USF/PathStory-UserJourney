@@ -20,10 +20,12 @@ export const gapMs = 30 * 60000;
 export const demoWindow: Window = { start: "2026-11-01T00:00:00.000Z", end: "2026-11-15T00:00:00.000Z" };
 export const minimumCohort = 5;
 export const defaultSteps: EventName[] = ["product_viewed", "add_to_cart", "checkout_started", "purchase_completed"];
-export const eventNames: EventName[] = ["product_viewed", "add_to_cart", "checkout_started", "purchase_completed", "shipping_viewed", "page_viewed"];
+export const activationSteps: EventName[] = ["app_opened", "signup_started", "signup_completed"];
+export const eventNames: EventName[] = [...activationSteps, "product_viewed", "add_to_cart", "checkout_started", "purchase_completed", "shipping_viewed", "page_viewed"];
 export const eventLabels: Record<EventName, string> = {
   product_viewed: "Product viewed", add_to_cart: "Added to cart", checkout_started: "Checkout started",
   purchase_completed: "Purchase completed", shipping_viewed: "Shipping viewed", page_viewed: "Page viewed",
+  app_opened: "App opened", signup_started: "Signup started", signup_completed: "Signup completed",
 };
 export const observedAt = (event: ReceivedEvent) => Date.parse(event.occurred_at);
 const compareText = (first: string, second: string) => first < second ? -1 : first > second ? 1 : 0;

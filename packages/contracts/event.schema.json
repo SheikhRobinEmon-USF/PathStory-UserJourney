@@ -53,7 +53,10 @@
         "add_to_cart",
         "checkout_started",
         "purchase_completed",
-        "shipping_viewed"
+        "shipping_viewed",
+        "app_opened",
+        "signup_started",
+        "signup_completed"
       ]
     },
     "properties": {
@@ -237,6 +240,63 @@
         "properties": {
           "event_name": {
             "const": "shipping_viewed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_name": {
+            "const": "app_opened"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_name": {
+            "const": "signup_started"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_name": {
+            "const": "signup_completed"
           }
         }
       },

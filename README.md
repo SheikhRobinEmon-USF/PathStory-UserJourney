@@ -1,6 +1,8 @@
 # PathStory
 
-PathStory follows consented web events through validation, sessions, funnels, paths, and retention. Explore where a fictional checkout loses sessions, inspect the supporting counts, and pin or export an evidence story with its source query.
+PathStory is a consent-aware analytics workspace for your own websites and apps. Create a project, configure collection, verify events and analyze usage with funnels, paths, retention, and source-linked evidence.
+
+[Open the analytics workspace](https://sheikhrobinemon-usf.github.io/PathStory-UserJourney/)
 
 ![PathStory overview with a four-step checkout journey and its evidence panel](docs/screenshots/overview.png)
 
@@ -13,7 +15,7 @@ pnpm install --frozen-lockfile
 make dev
 ```
 
-Open <http://localhost:3000>. The demo uses 288 fictional browser IDs and covers November 1–14, 2026. Reports are computed in the browser. The sample store uses an in-browser collector and starts with analytics off. `make demo` serves the production static export at <http://localhost:3100>.
+Open <http://localhost:3000>. Explore the fictional sample or choose **Set up a project → New project** to start with an empty browser project. In **Tracking setup**, send a test event and inspect its receipt. Browser projects and simulated events stay on the current device. `make demo` serves the production static export at <http://localhost:3100>.
 
 ## Run the local collector
 
@@ -23,13 +25,13 @@ Install Docker with Compose, Python 3.12+, and Make, then run:
 make local
 ```
 
-Open <http://localhost:3000> and use **Connect local collector**. The default username is `operator`. Find its randomly generated password in the local, ignored `.env` under `PATHSTORY_ACCOUNTS`. The API is at <http://localhost:8000/docs>. The Compose stack runs database migrations, seeds the fictional sample project, and schedules an hourly retention sweep.
+Open <http://localhost:3000> and use **Connect collector**. The Compose build fills in the local collector origin. The default username is `operator`. Find its randomly generated password in the local, ignored `.env` under `PATHSTORY_ACCOUNTS`. The API is at <http://localhost:8000/docs>. The Compose stack runs database migrations, seeds the fictional sample project, and schedules an hourly retention sweep.
 
-1. In **Sample store**, view an item while analytics is off. The delivery log stays empty.
-2. Enable analytics and complete a sample checkout. Open **Events** to inspect the accepted envelopes.
-3. Choose **Last 7 days** in reports for newly collected activity or use the seeded date window to explore a complete cohort.
+1. Open **Analytics projects** and create a project for your app. Enter origins enabled by the collector.
+2. Copy the SDK configuration from **Tracking setup**. A project can collect consented app opens, signup events, and the other events in its tracking plan.
+3. Verify the first receipt in **Events**. Choose **Last 7 days** to see newly collected activity.
 4. Open a funnel drop-off, follow its path, and export the story as JSON. The export includes only aggregate facts and query settings.
-5. Withdraw consent in the store, then delete the displayed subject in **Privacy & settings**. Use the event debugger to verify removal.
+5. Use **Privacy & settings** to verify and remove a subject’s event history.
 
 The SDK is a local workspace package. See [SDK integration](packages/sdk-web/README.md) for its API and [security](SECURITY.md) for scope and deployment boundaries.
 
@@ -46,4 +48,4 @@ Set `PATHSTORY_TEST_DATABASE_URL` to an isolated PostgreSQL instance to exercise
 
 ## Static deployment
 
-The build emits `apps/web/out`. For a GitHub Pages project subpath, build with `PATHSTORY_BASE_PATH=/PathStory-UserJourney`. The Pages workflow handles the base path from GitHub when the repository owner selects **GitHub Actions** under **Settings → Pages → Source** and runs the **Deploy seeded demo** workflow.
+The build emits `apps/web/out`. For the branch-based GitHub Pages source on `main`, run `bash scripts/export_branch_pages.sh` and commit the refreshed `pages-app/` artifact. The repository root forwards visitors to the app. The **Deploy seeded demo** workflow is available when the Pages source is set to **GitHub Actions**. See [frontend design and collection setup](docs/FRONTEND.md).

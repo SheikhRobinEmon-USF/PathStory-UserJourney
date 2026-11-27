@@ -31,3 +31,28 @@ test("authorized collector receives opted-in browser events and deletes them", a
   await page.getByRole("link", { name: "Events", exact: true }).click();
   await expect(page.locator(".event-detail pre")).not.toContainText(subject);
 });
+
+test("an admin creates a collector project and verifies its first event", async ({ page }) => {
+  test.skip(process.env.PATHSTORY_LIVE_E2E !== "1", "Requires the local API and PostgreSQL");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Connect local collector" }).click();
+  await page.getByLabel("Username").fill(process.env.PATHSTORY_LIVE_USER ?? "");
+  await page.getByLabel("Password").fill(process.env.PATHSTORY_LIVE_PASSWORD ?? "");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("Local collector", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Manage analytics projects" }).click();
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Project name").fill("Live integration test");
+  await page.getByLabel("Allowed origins").fill(new URL(page.url()).origin);
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("heading", { name: "Tracking setup" })).toBeVisible();
+  await expect(page.getByText("Collector endpoint", { exact: true })).toBeVisible();
+  const project = new URL(page.url()).searchParams.get("project");
+  const receipt = page.waitForResponse((response) => response.url().endsWith("/v1/collect"));
+  await page.getByRole("button", { name: "Send test event" }).click();
+  expect((await receipt).ok()).toBe(true);
+  await expect(page.getByText("Test event accepted.", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Open event debugger" }).click();
+  await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
+  await expect(page.locator(".event-detail pre")).toContainText(project!);
+});

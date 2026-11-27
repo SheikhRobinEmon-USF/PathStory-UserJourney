@@ -117,3 +117,58 @@ test("direct routes, reflow, keyboard access and accessibility", async ({ page }
   await expect(page.getByRole("table")).toContainText("Week 1");
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
 });
+
+test("a visitor creates a fresh browser project and verifies its first event", async ({ page }) => {
+  await page.goto("/");
+  const projects = page.getByRole("link", { name: "Manage analytics projects" });
+  if (!await projects.isVisible()) await page.getByRole("button", { name: "Open navigation" }).click();
+  await projects.click();
+  await expect(page.getByRole("heading", { name: "Analytics projects" })).toBeVisible();
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Project name").fill("Launchpad");
+  await page.getByLabel("Allowed origins").fill("https://launchpad.example");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("heading", { name: "Tracking setup" })).toBeVisible();
+  const project = new URL(page.url()).searchParams.get("project");
+  expect(project).toMatch(/^project-[a-f0-9]{32}$/);
+  await expect(page.locator(".snippet")).toContainText(project!);
+  await page.getByRole("button", { name: "Send test event" }).click();
+  await expect(page.getByText("Test event accepted.", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Open event debugger" }).click();
+  await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
+  await expect(page.locator(".event-detail pre")).toContainText(project!);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
+  await navigate(page, "Overview");
+  await expect(page.getByRole("heading", { name: "From app open to signup" })).toBeVisible();
+  await expect(page.locator(".metric").filter({ hasText: "Accepted events" }).locator(".metric-value")).toHaveText("1");
+  await page.goto(`${prefix}/events/`);
+  await expect(page.locator(".event-detail pre")).not.toContainText(project!);
+});
+
+test("report links restore the date range and selected step, and search opens a page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Report date range").selectOption("second");
+  await page.getByRole("button", { name: /Purchase completed/ }).click();
+  await page.getByRole("button", { name: "Compare previous period" }).click();
+  await page.getByRole("button", { name: "Share report" }).click();
+  const link = await page.getByLabel("Report link").inputValue();
+  expect(new URL(link).searchParams.get("focus")).toBe("3");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Share report" })).toBeFocused();
+  await page.goto(link);
+  await expect(page.getByLabel("Report date range")).toHaveValue("second");
+  await expect(page.getByRole("heading", { name: "Purchase drop-off" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Period comparison" })).toBeVisible();
+  const chart = page.getByRole("group", { name: "Daily event counts" });
+  const selectedBar = chart.getByRole("button", { pressed: true });
+  const original = await selectedBar.getAttribute("aria-label");
+  await selectedBar.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(selectedBar).not.toHaveAttribute("aria-label", original!);
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "Find a workspace page" })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search pages" }).fill("retention");
+  await page.getByRole("searchbox", { name: "Search pages" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Retention", exact: true })).toBeVisible();
+});

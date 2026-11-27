@@ -1,0 +1,11 @@
+# PathStory product frontend
+
+PathStory uses the property setup flow in Google Analytics and the event verification flow in Firebase DebugView as product references. The PathStory sequence is **create a project → configure allowed origins → initialize the SDK → verify a first event**. Built-in reports cover activity, funnels, paths, retention, and source-linked explanations. [Google Analytics setup](https://support.google.com/analytics/answer/9304153) and [Firebase DebugView](https://firebase.google.com/docs/analytics/debugview)
+
+The interface uses Next.js App Router 16, React 19, TypeScript, Tailwind CSS 4, and self-hosted Geist. Native modal dialogs support workspace search and link sharing. The activity chart shows daily counts as a keyboard-accessible chart and table. The share link restores the dates, selected funnel step, and comparison setting. [Next.js static exports](https://nextjs.org/docs/app/guides/static-exports) and [W3C dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
+
+## Browser and connected workspaces
+
+GitHub Pages serves the analytics UI and a fictional demo. You can create browser projects, send simulated events, inspect them and build reports. The browser stores those projects locally.
+
+To collect real events, start or deploy the FastAPI/PostgreSQL collector and choose **Connect collector** in the project workspace. Configure the exact frontend origin in `PATHSTORY_WEB_ORIGINS` and the app origins in `PATHSTORY_COLLECT_ORIGINS`. Live projects are tenant-scoped, and each project limits collection to its configured origins. To send a real test event from the dashboard, also include the dashboard origin in the collector and project collection allowlists. Use HTTPS for a collector reached from the public dashboard.

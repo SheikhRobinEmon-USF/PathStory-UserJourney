@@ -284,3 +284,33 @@ def test_indexed_funnel_matches_reference_on_repeated_starts_and_segments(stack)
     assert actual.json() == expected
     assert actual.json()["counts"] == [5, 5, 5]
     assert actual.json()["immature"] == 5
+
+
+def test_project_onboarding_is_tenant_scoped_and_collects_first_event(stack):
+    client, _ = stack
+    admin, viewer, other = (login(client, role) for role in ("admin", "viewer", "other"))
+    properties = {"name": "Example App", "allowed_origins": [ORIGIN]}
+    assert client.post("/v1/projects", json=properties, headers=viewer).status_code == 403
+    assert (
+        client.post(
+            "/v1/projects",
+            json=properties | {"allowed_origins": ["https://wrong.example"]},
+            headers=admin,
+        ).status_code
+        == 422
+    )
+    response = client.post("/v1/projects", json=properties, headers=admin)
+    assert response.status_code == 201, response.text
+    project = response.json()
+    assert not project["demo"]
+    assert project in client.get("/v1/projects", headers=viewer).json()
+    assert project["id"] not in {item["id"] for item in client.get("/v1/projects", headers=other).json()}
+    scoped = "/v1/projects/" + project["id"]
+    assert client.get(scoped + "/events", headers=other).status_code == 404
+    body = event("app_opened", project_id=project["id"], properties={})
+    assert collect(client, [body]).json()["results"][0]["status"] == "accepted"
+    recorded = client.get(scoped + "/events", headers=admin).json()["events"]
+    assert len(recorded) == 1 and recorded[0]["event_name"] == "app_opened"
+    assert client.post(scoped + "/origins", headers=other, json={"allowed_origins": []}).status_code == 404
+    assert client.post(scoped + "/origins", headers=admin, json={"allowed_origins": []}).status_code == 200
+    assert collect(client, [body]).status_code == 403

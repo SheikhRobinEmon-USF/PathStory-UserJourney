@@ -16,6 +16,9 @@ Name = Literal[
     "purchase_completed",
     "shipping_viewed",
     "page_viewed",
+    "app_opened",
+    "signup_started",
+    "signup_completed",
 ]
 DEFAULT_STEPS = ["product_viewed", "add_to_cart", "checkout_started", "purchase_completed"]
 DAY = 86400

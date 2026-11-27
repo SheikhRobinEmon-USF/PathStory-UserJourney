@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlalchemy import and_, func, or_, select, text
 from starlette.concurrency import run_in_threadpool
 
@@ -43,6 +43,30 @@ class Pin(BaseModel):
 class DeleteSubject(BaseModel):
     model_config = ConfigDict(extra="forbid")
     subject: str = Field(pattern=r"^(?:anon|person)-[a-z0-9-]{1,60}$", max_length=65)
+
+
+class ProjectOrigins(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    allowed_origins: list[str] = Field(default_factory=list, max_length=10)
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def unique_origins(cls, origins):
+        return sorted({origin.strip() for origin in origins if origin.strip()})
+
+
+class CreateProject(ProjectOrigins):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=80)
+
+
+def project_record(project):
+    return {
+        "id": project.id,
+        "name": project.name,
+        "demo": project.demo,
+        "allowed_origins": project.allowed_origins,
+    }
 
 
 def create_app(settings: Settings):
@@ -123,6 +147,44 @@ def create_app(settings: Settings):
                 return collect(db, settings, batch, project_id, request.headers.get("Origin"))
 
         return await run_in_threadpool(persist)
+
+    def validate_origin_selection(origins):
+        if any(origin not in settings.collect_origins for origin in origins):
+            raise HTTPException(422, "An origin is outside the collector deployment's allowlist")
+
+    @app.get("/v1/projects")
+    def list_projects(request: Request):
+        claims = authorize(request, settings)
+        with session() as db:
+            projects = db.scalars(
+                select(Project)
+                .where(Project.tenant_id == claims["tenant"])
+                .order_by(Project.demo.desc(), Project.name, Project.id)
+            )
+            return [project_record(project) for project in projects]
+
+    @app.post("/v1/projects", status_code=201)
+    def create_project(request: Request, body: CreateProject):
+        claims = authorize(request, settings, "admin")
+        validate_origin_selection(body.allowed_origins)
+        with session.begin() as db:
+            tenant = db.scalar(select(Tenant).where(Tenant.id == claims["tenant"]).with_for_update())
+            if tenant is None:
+                raise HTTPException(404, "Workspace unavailable")
+            count = db.scalar(select(func.count()).select_from(Project).where(Project.tenant_id == tenant.id))
+            if count >= 50:
+                raise HTTPException(409, "Workspace project limit reached")
+            row = Project(
+                id=f"project-{uuid4().hex}",
+                tenant_id=tenant.id,
+                name=body.name,
+                demo=False,
+                allowed_origins=body.allowed_origins,
+                minimum_cohort=5,
+                tracking_plan_version=PLAN["version"],
+            )
+            db.add(row)
+            return project_record(row)
 
     prefix = "/v1/projects/{project_id}"
 
@@ -310,6 +372,16 @@ def create_app(settings: Settings):
         with session.begin() as db:
             project = project_for(db, request, project_id, "admin", lock=True)
             return erase(db, project, body.subject, settings.signing_key)
+
+    @app.post(prefix + "/origins")
+    def update_origins(request: Request, project_id: str, body: ProjectOrigins):
+        with session.begin() as db:
+            project = project_for(db, request, project_id, "admin", lock=True)
+            if project.demo or project.id == "independent-store":
+                raise HTTPException(422, "Built-in project origins are configured by the collector operator")
+            validate_origin_selection(body.allowed_origins)
+            project.allowed_origins = body.allowed_origins
+            return project_record(project)
 
     @app.get(prefix + "/tracking-plan")
     def tracking_plan(request: Request, project_id: str):

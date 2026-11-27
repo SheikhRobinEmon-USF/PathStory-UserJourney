@@ -30,6 +30,9 @@
     },
     "shipping_viewed": {
       "properties": {}
-    }
+    },
+    "app_opened": {"properties": {}},
+    "signup_started": {"properties": {}},
+    "signup_completed": {"properties": {}}
   }
 }

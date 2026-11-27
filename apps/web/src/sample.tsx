@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPathStory, type Diagnostic } from "@pathstory/web";
 import { eventNames } from "../../../packages/analytics";
 import { products } from "../../sample-store/src/scenario";
-import { apiUrl, type Connection } from "./api";
+import { type Connection } from "./api";
 import { acceptDemo, recordDiagnostic } from "./demo";
 import { reportLink } from "./navigation";
 import { Empty, Heading, Notice } from "./ui";
@@ -29,8 +29,8 @@ export function SampleStore({ connection, onChange }: { connection: Connection |
 
   useEffect(() => {
     const client = createPathStory({
-      projectId: "demo-store", endpoint: `${apiUrl}/v1/collect`, allowedEvents: eventNames,
-      transport: connection ? undefined : acceptDemo,
+      projectId: "demo-store", endpoint: `${connection?.endpoint ?? ""}/v1/collect`, allowedEvents: eventNames,
+      transport: connection ? undefined : (batch) => acceptDemo(batch),
       onDiagnostic(item) {
         if (item.event) setSubject(item.event.anonymous_id);
         setDiagnostics((items) => [item, ...items].slice(0, 12));

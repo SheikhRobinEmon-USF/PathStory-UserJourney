@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowRight, CircleHelp, Database, GitBranch, NotebookPen, ShoppingBag, ShoppingCart, CreditCard, PackageCheck, Truck, PanelTop } from "lucide-react";
+import { ArrowDownRight, ArrowRight, CircleHelp, CirclePlay, Database, GitBranch, NotebookPen, ShoppingBag, ShoppingCart, CreditCard, PackageCheck, Truck, PanelTop, UserPlus, UserRoundCheck } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { eventLabels, formatRate, storyText, type EventName, type Fact, type Window } from "../../../packages/analytics";
@@ -6,13 +6,15 @@ import { eventLabels, formatRate, storyText, type EventName, type Fact, type Win
 export const icons = {
   product_viewed: ShoppingBag, add_to_cart: ShoppingCart, checkout_started: CreditCard,
   purchase_completed: PackageCheck, shipping_viewed: Truck, page_viewed: PanelTop,
+  app_opened: CirclePlay, signup_started: UserPlus, signup_completed: UserRoundCheck,
 };
 
 export const number = (value: number | null) => value === null ? "—" : new Intl.NumberFormat("en-US").format(value);
 export const date = (value: string, options?: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", ...options }).format(new Date(value));
-export const rangeLabel = (window: Window) =>
-  `${date(window.start)} – ${date(new Date(Date.parse(window.end) - 1).toISOString())}, ${new Date(window.end).getUTCFullYear()}`;
+export const rangeLabel = (window: Window) => new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC", month: "short", day: "numeric", year: "numeric",
+}).formatRange(new Date(window.start), new Date(Date.parse(window.end) - 1));
 
 export function Notice({ children, type = "neutral" }: { children: ReactNode; type?: "neutral" | "error" | "success" }) {
   return <p className={`notice ${type}`} role={type === "error" ? "alert" : "status"}>{children}</p>;
@@ -61,6 +63,7 @@ export function Evidence({ fact, steps, counts, selected, pathHref, storyHref }:
   const dropOffTitles: Record<EventName, string> = {
     product_viewed: "Product view drop-off", add_to_cart: "Cart drop-off", checkout_started: "Checkout drop-off",
     purchase_completed: "Purchase drop-off", shipping_viewed: "Shipping drop-off", page_viewed: "Page view drop-off",
+    app_opened: "App open drop-off", signup_started: "Signup start drop-off", signup_completed: "Signup completion drop-off",
   };
   const current = counts[selected];
   const previous = counts[selected - 1];
@@ -69,10 +72,10 @@ export function Evidence({ fact, steps, counts, selected, pathHref, storyHref }:
   return <aside className="evidence">
     <div className="eyebrow evidence-label"><NotebookPen size={15} /> Evidence</div>
     <h3>{selected === 0 ? "Funnel entry" : dropOffTitles[steps[selected]]}</h3>
-    <p>{selected === 0 ? "Eligible starters with a complete observation window." : `${eventLabels[steps[selected - 1]]} to ${eventLabels[steps[selected]].toLowerCase()}.`}</p>
+    <p>{selected === 0 ? "Eligible starters with a complete observation window." : `From ${eventLabels[steps[selected - 1]].toLowerCase()} to ${eventLabels[steps[selected]].toLowerCase()}.`}</p>
     <div className="evidence-numbers">
       <div className={selected === 0 ? "evidence-big" : "evidence-big coral"}>{number(selected === 0 ? current : lost)}{selected > 0 && <ArrowDownRight size={21} />}</div>
-      <div>{selected === 0 ? `eligible ${fact.query.entity}s` : `${formatRate(rate)} did not reach this step`}</div>
+      <div>{selected === 0 ? `eligible ${fact.query.entity}s` : rate === null ? "No eligible starting cohort" : `${formatRate(rate)} of ${number(previous)} did not reach this step`}</div>
     </div>
     <div className="evidence-source">
       <Database size={14} /><span>{fact.query_version} <b>·</b> {number(fact.source_event_count)} events</span>
@@ -82,15 +85,6 @@ export function Evidence({ fact, steps, counts, selected, pathHref, storyHref }:
       <Link className="text-link" href={storyHref}>Open evidence story <ArrowRight size={14} /></Link>
     </div>
   </aside>;
-}
-
-export function Sparkline({ values }: { values: number[] }) {
-  const max = Math.max(1, ...values);
-  const points = values.map((value, index) => `${index / Math.max(1, values.length - 1) * 142},${32 - value / max * 26}`).join(" ");
-  return <svg className="sparkline" viewBox="0 0 142 37" role="img" aria-label="Daily event totals trend">
-    <path d="M0 35H142" stroke="currentColor" opacity=".2" />
-    <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
-  </svg>;
 }
 
 export function Progress({ value, className = "" }: { value: number; className?: string }) {
