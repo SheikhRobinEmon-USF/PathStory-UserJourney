@@ -218,10 +218,13 @@ def create_app(settings: Settings):
         project_id: str,
         cursor: str | None = Query(None, max_length=160),
         limit: int = Query(25, ge=1, le=100),
+        receipt: UUID | None = None,
     ):
         with session() as db:
             project = project_for(db, request, project_id, "analyst")
             statement = select(Event).where(*scope(project))
+            if receipt:
+                statement = statement.where(Event.event_id == str(receipt))
             if cursor:
                 try:
                     cursor_time, event_id = json.loads(
@@ -248,7 +251,7 @@ def create_app(settings: Settings):
                     .order_by(Diagnostic.received_at.desc())
                     .limit(25)
                 ).all()
-                if not cursor
+                if not cursor and not receipt
                 else []
             )
             last = rows[limit - 1] if len(rows) > limit else None

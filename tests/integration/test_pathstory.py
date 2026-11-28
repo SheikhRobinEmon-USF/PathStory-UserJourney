@@ -311,6 +311,13 @@ def test_project_onboarding_is_tenant_scoped_and_collects_first_event(stack):
     assert collect(client, [body]).json()["results"][0]["status"] == "accepted"
     recorded = client.get(scoped + "/events", headers=admin).json()["events"]
     assert len(recorded) == 1 and recorded[0]["event_name"] == "app_opened"
+    receipt = {"receipt": body["event_id"]}
+    assert client.get(scoped + "/events", params=receipt, headers=admin).json() == {
+        "events": recorded, "next_cursor": None, "diagnostics": []
+    }
+    assert client.get(PREFIX + "/events", params=receipt, headers=admin).json()["events"] == []
+    assert client.get(scoped + "/events", params=receipt, headers=viewer).status_code == 403
+    assert client.get(scoped + "/events", params=receipt, headers=other).status_code == 404
     assert client.post(scoped + "/origins", headers=other, json={"allowed_origins": []}).status_code == 404
     assert client.post(scoped + "/origins", headers=admin, json={"allowed_origins": []}).status_code == 200
     assert collect(client, [body]).status_code == 403

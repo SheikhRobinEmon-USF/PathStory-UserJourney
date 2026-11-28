@@ -52,12 +52,16 @@ test("an admin creates a collector project and refreshes its event stream", asyn
   await page.getByRole("button", { name: "Send test event" }).click();
   const first = await receipt;
   expect(first.ok()).toBe(true);
+  const event = first.request().postDataJSON().events[0];
   await expect(page.getByText("Test event accepted.", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "Open event debugger" }).click();
   await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
   await expect(page.locator(".event-detail pre")).toContainText(project!);
+  await expect(page.locator(".event-detail pre")).toContainText(event.event_id);
+  expect(new URL(page.url()).searchParams.get("receipt")).toBe(event.event_id);
+  await page.getByRole("link", { name: "All events" }).click();
+  await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
 
-  const event = first.request().postDataJSON().events[0];
   const eventId = crypto.randomUUID();
   const second = await page.request.post(first.url(), {
     headers: { Origin: new URL(page.url()).origin },

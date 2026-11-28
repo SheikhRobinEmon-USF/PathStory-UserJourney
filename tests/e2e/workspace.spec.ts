@@ -12,7 +12,8 @@ async function navigate(page: Page, label: string) {
 test("analyst follows a drop-off into a path and exports a sourced story", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Journey overview" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Checkout drop-off" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cart drop-off" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Added to cart.*Largest drop-off/, pressed: true })).toBeVisible();
   const stage = page.getByRole("button", { name: /Purchase completed/ });
   await stage.focus();
   await page.keyboard.press("Enter");
@@ -136,7 +137,10 @@ test("a visitor creates a fresh browser project and verifies its first event", a
   await expect(page.getByText("Test event accepted.", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "Open event debugger" }).click();
   await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
+  const receipt = new URL(page.url()).searchParams.get("receipt");
+  expect(receipt).toMatch(/^[a-f0-9-]{36}$/);
   await expect(page.locator(".event-detail pre")).toContainText(project!);
+  await expect(page.locator(".event-detail pre")).toContainText(receipt!);
   await page.reload();
   await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
   await navigate(page, "Overview");
@@ -144,6 +148,33 @@ test("a visitor creates a fresh browser project and verifies its first event", a
   await expect(page.locator(".metric").filter({ hasText: "Accepted events" }).locator(".metric-value")).toHaveText("1");
   await page.goto(`${prefix}/events/`);
   await expect(page.locator(".event-detail pre:visible")).toContainText('"project_id": "demo-store"');
+});
+
+test("custom report dates are validated, inclusive in UTC, and preserved in a share link", async ({ page }) => {
+  await page.goto("/");
+  const dateRange = page.getByLabel("Report date range");
+  await expect(dateRange).toBeEnabled();
+  await dateRange.focus();
+  await dateRange.selectOption("choose");
+  const dialog = page.getByRole("dialog", { name: "Choose report dates" });
+  const start = dialog.getByLabel("Start date");
+  const end = dialog.getByLabel("End date");
+  await expect(start).toBeFocused();
+  await start.fill("2026-11-07");
+  await end.fill("2026-11-06");
+  await dialog.getByRole("button", { name: "Apply dates" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("on or after the start date");
+  await end.fill("2026-11-10");
+  await dialog.getByRole("button", { name: "Apply dates" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Report date range")).toBeFocused();
+  await page.getByRole("button", { name: "Share report" }).click();
+  const link = new URL(await page.getByLabel("Report link").inputValue());
+  expect(link.searchParams.get("start")).toBe("2026-11-07T00:00:00.000Z");
+  expect(link.searchParams.get("end")).toBe("2026-11-11T00:00:00.000Z");
+  await page.goto(link.toString());
+  await expect(page.getByLabel("Report date range")).toHaveValue("custom");
+  await expect(page.getByRole("button", { name: /Nov 10, .* accepted events/ })).toBeVisible();
 });
 
 test("report links restore the date range and selected step, and search opens a page", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowRight, CircleHelp, CirclePlay, Database, GitBranch, NotebookPen, ShoppingBag, ShoppingCart, CreditCard, PackageCheck, Truck, PanelTop, UserPlus, UserRoundCheck } from "lucide-react";
+import { ArrowDownRight, ChevronRight, CircleHelp, CirclePlay, Database, GitBranch, NotebookPen, ShoppingBag, ShoppingCart, CreditCard, PackageCheck, Truck, PanelTop, UserPlus, UserRoundCheck } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { eventLabels, formatRate, storyText, type EventName, type Fact, type Window } from "../../../packages/analytics";
@@ -34,27 +34,39 @@ export function Heading({ title, description, children }: { title: string; descr
   return <section className="page-heading"><div><h1>{title}</h1><p>{description}</p></div>{children}</section>;
 }
 
+export function largestLossStep(counts: (number | null)[]) {
+  let largest = 0;
+  let step: number | undefined;
+  counts.forEach((count, index) => {
+    const prior = counts[index - 1];
+    if (prior != null && count != null && prior - count > largest) {
+      largest = prior - count;
+      step = index;
+    }
+  });
+  return step;
+}
+
 export function JourneyMap({ steps, counts, selected, onSelect }: { steps: EventName[]; counts: (number | null)[]; selected: number; onSelect: (index: number) => void }) {
-  return <div className="journey-map">
-    <div className="map-paper">
+  const largestIndex = largestLossStep(counts);
+  return <ol className="journey-map" aria-label="Ordered funnel steps">
       {steps.map((step, index) => {
         const Icon = icons[step];
         const amount = counts[index];
         const origin = counts[0];
-        const rate = origin && amount !== null ? amount / origin : null;
-        return <div className="map-stage" key={`${step}-${index}`}>
-          {index > 0 && <div className={`map-wire ${selected === index ? "wire-selected" : ""}`} aria-hidden="true"><ArrowRight size={13} /></div>}
+        const rate = origin && amount != null ? amount / origin : null;
+        return <li className="map-stage" key={`${step}-${index}`}>
           <button type="button" className={`stage-card ${selected === index ? "selected-stage" : ""}`} aria-pressed={selected === index} onClick={() => onSelect(index)}>
             <span className={`stage-icon ${index === steps.length - 1 ? "stage-success" : ""}`}><Icon size={17} strokeWidth={1.85} /></span>
-            <strong>{eventLabels[step]}</strong>
-            <span className="stage-count">{number(amount)}</span>
-            <span className="stage-rate">{rate === null ? "No eligible cohort" : `${formatRate(rate)} of starters`}</span>
+            <span className="stage-label"><strong>{eventLabels[step]}</strong>
+              {index === largestIndex && <small>Largest drop-off</small>}</span>
             <span className="stage-track" aria-hidden="true"><span style={{ width: `${(rate ?? 0) * 100}%` }} /></span>
+            <span className="stage-value"><strong>{number(amount)}</strong><span>{rate === null ? "Withheld" : `${formatRate(rate)} of starters`}</span></span>
+            <ChevronRight className="stage-chevron" size={16} aria-hidden="true" />
           </button>
-        </div>;
+        </li>;
       })}
-    </div>
-  </div>;
+  </ol>;
 }
 
 export function Evidence({ fact, steps, counts, selected, pathHref, storyHref }: {
@@ -69,21 +81,25 @@ export function Evidence({ fact, steps, counts, selected, pathHref, storyHref }:
   const previous = counts[selected - 1];
   const lost = previous !== null && previous !== undefined && current !== null ? previous - current : null;
   const rate = previous && lost !== null ? lost / previous : null;
+  const canExplore = steps[Math.max(0, selected - 1)] !== "page_viewed";
   return <aside className="evidence">
-    <div className="eyebrow evidence-label"><NotebookPen size={15} /> Evidence</div>
+    <div className="evidence-label"><NotebookPen size={17} /> Step evidence</div>
+    <div className="evidence-reading" aria-live="polite">
     <h3>{selected === 0 ? "Funnel entry" : dropOffTitles[steps[selected]]}</h3>
     <p>{selected === 0 ? "Eligible starters with a complete observation window." : `From ${eventLabels[steps[selected - 1]].toLowerCase()} to ${eventLabels[steps[selected]].toLowerCase()}.`}</p>
-    <div className="evidence-numbers">
-      <div className={selected === 0 ? "evidence-big" : "evidence-big coral"}>{number(selected === 0 ? current : lost)}{selected > 0 && <ArrowDownRight size={21} />}</div>
-      <div>{selected === 0 ? `eligible ${fact.query.entity}s` : rate === null ? "No eligible starting cohort" : `${formatRate(rate)} of ${number(previous)} did not reach this step`}</div>
+    <div className={`evidence-numbers ${lost ? "evidence-loss" : ""}`}>
+      <div className="evidence-big">{number(selected === 0 ? current : lost)}{Boolean(lost) && <ArrowDownRight size={22} />}</div>
+      <div>{fact.eligible === null ? "Cohort below reporting threshold" : selected === 0 ? `eligible ${fact.query.entity}s` : rate === null ? "No eligible entities at the preceding step" : `${formatRate(rate)} of ${number(previous)} ${fact.query.entity}s did not reach this step`}</div>
+    </div>
     </div>
     <div className="evidence-source">
-      <Database size={14} /><span>{fact.query_version} <b>·</b> {number(fact.source_event_count)} events</span>
+      <Database size={15} /><span>{number(fact.source_event_count)} source events · {fact.query_version}</span>
     </div>
     <div className="evidence-actions">
-      <Link className="button primary" href={pathHref}><GitBranch size={15} /> Explore paths</Link>
-      <Link className="text-link" href={storyHref}>Open evidence story <ArrowRight size={14} /></Link>
+      {canExplore ? <Link className="button primary" href={pathHref}><GitBranch size={16} /> Explore paths</Link> : <p>Path reports exclude page views.</p>}
+      <Link className="text-link" href={storyHref}>Open evidence story</Link>
     </div>
+    {canExplore && <p className="path-scope">Paths use all sessions with the anchor event in this date range.</p>}
   </aside>;
 }
 

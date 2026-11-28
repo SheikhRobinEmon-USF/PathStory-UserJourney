@@ -117,7 +117,7 @@ function WorkspaceContent({ view, projectId }: { view: View; projectId: string }
             {view === "events" && <Events {...props} refreshStream={changed} />}
             {view === "people" && <People {...props} />}
             {view === "settings" && <Settings {...props} changed={changed} />}
-            {view === "sdk" && active && <SDK project={active} connection={connection} onChange={changedProjects} />}
+            {view === "sdk" && active && <SDK key={connection ? connection.endpoint : "browser"} project={active} connection={connection} onChange={changedProjects} />}
             {view === "sample-store" && <SampleStore key={connection?.access_token ?? "demo"} connection={connection} onChange={changed} />}
             {view === "projects" && <Projects report={projects} connection={connection} changed={changedProjects} connect={() => setLogin(true)} />}
           </Suspense>}

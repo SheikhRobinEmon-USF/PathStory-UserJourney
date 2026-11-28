@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowRight, BookOpen, CalendarDays, ChartNoAxesColumnIncreasing, CheckCircle2, Clock3, Download, FileText, GitBranch, Layers3, ListFilter, Plus, Route, Share2, UsersRound, X } from "lucide-react";
+import { BookOpen, CalendarDays, ChartNoAxesColumnIncreasing, CheckCircle2, Clock3, Download, FileText, GitBranch, Layers3, ListFilter, Plus, Route, Share2, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import {
-  activationSteps, defaultSteps, demoWindow, eventLabels, eventNames, formatRate, funnel, overview, paths, retention, storyText,
+  activationSteps, dayMs, defaultSteps, demoWindow, eventLabels, eventNames, formatRate, funnel, overview, paths, retention, storyText,
   type Entity, type EventName, type FunnelQuery, type PathQuery, type ReceivedEvent, type RetentionQuery,
   type Segment, type Window, type Story,
 } from "../../../packages/analytics";
@@ -13,8 +13,8 @@ import { api, useReport, type Connection } from "./api";
 import { ActivityChart } from "./activity-chart";
 import { pinDemo } from "./demo";
 import { demoProject, reportLink, sdkLink, subscribeToLocation } from "./navigation";
-import { date, Empty, Evidence, exportFact, Heading, icons, JourneyMap, Notice, number, Pending, Progress, rangeLabel } from "./ui";
-import { ShareReport } from "./workspace-dialog";
+import { date, Empty, Evidence, exportFact, Heading, icons, JourneyMap, largestLossStep, Notice, number, Pending, Progress, rangeLabel } from "./ui";
+import { ShareReport, WorkspaceDialog } from "./workspace-dialog";
 
 export type ReportProps = { project: string; events: ReceivedEvent[]; connection: Connection | null; refresh: number };
 const defaultQuery: FunnelQuery = { ...demoWindow, steps: defaultSteps, minutes: 30, entity: "session", segment: "all" };
@@ -75,24 +75,57 @@ const subscribeToHydration = () => () => {};
 
 function DateRange({ window, update, project = demoProject.id }: { window: Window; update: (window: Window) => void; project?: string }) {
   const ready = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const [choosing, setChoosing] = useState(false);
   const demo = project === demoProject.id;
-  const days = (Date.parse(window.end) - Date.parse(window.start)) / 86400000;
-  const current = window.start === demoWindow.start && window.end === demoWindow.end ? "demo" :
-    window.start === "2026-11-08T00:00:00.000Z" && window.end === demoWindow.end ? "second" :
-    days === 7 && !demo ? "latest" : days === 30 && !demo ? "month" : "custom";
-  return <label className="date-range"><CalendarDays size={16} /><span className="sr-only">Report date range</span>
+  const days = (Date.parse(window.end) - Date.parse(window.start)) / dayMs;
+  const rolling = window.end.slice(11) !== "00:00:00.000Z";
+  const current = demo && window.start === demoWindow.start && window.end === demoWindow.end ? "demo" :
+    demo && window.start === "2026-11-08T00:00:00.000Z" && window.end === demoWindow.end ? "second" :
+    days === 7 && rolling ? "latest" : days === 30 && rolling ? "month" : "custom";
+  return <><label className="date-range"><CalendarDays size={16} /><span className="sr-only">Report date range</span>
     <select value={current} disabled={!ready} onChange={(event) => {
       const value = event.target.value;
       if (value === "demo") update(demoWindow);
       if (value === "second") update({ ...demoWindow, start: "2026-11-08T00:00:00.000Z" });
       if (value === "latest") update(recentWindow());
       if (value === "month") update(recentWindow(30));
+      if (value === "choose") setChoosing(true);
     }}>
       {demo && <><option value="demo">Nov 1 – 14, 2026</option><option value="second">Nov 8 – 14, 2026</option></>}
       <option value="latest">Last 7 days</option>
-      {!demo && <option value="month">Last 30 days</option>}
+      <option value="month">Last 30 days</option>
       {current === "custom" && <option value="custom">{rangeLabel(window)}</option>}
-    </select></label>;
+      <option value="choose">Choose dates…</option>
+    </select></label>
+    {choosing && <CustomRange window={window} close={() => setChoosing(false)} update={update} />}
+  </>;
+}
+
+function CustomRange({ window, update, close }: { window: Window; update: (window: Window) => void; close: () => void }) {
+  const [error, setError] = useState("");
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const start = Date.parse(`${fields.get("start")}T00:00:00Z`);
+    const end = Date.parse(`${fields.get("end")}T00:00:00Z`) + dayMs;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 93 * dayMs) {
+      setError("Choose an end date on or after the start date and a range of up to 93 days.");
+      return;
+    }
+    update({ start: new Date(start).toISOString(), end: new Date(end).toISOString() });
+    close();
+  }
+  return <WorkspaceDialog title="Choose report dates" close={close}>
+    <form className="share-body custom-range" onSubmit={submit}>
+      <p>Dates use UTC and include the entire end day.</p>
+      <div className="custom-range-fields">
+        <label>Start date<input name="start" type="date" required min="0001-01-01" max="9999-12-30" data-dialog-focus defaultValue={window.start.slice(0, 10)} /></label>
+        <label>End date<input name="end" type="date" required min="0001-01-01" max="9999-12-30" defaultValue={new Date(Date.parse(window.end) - 1).toISOString().slice(0, 10)} /></label>
+      </div>
+      {error && <Notice type="error">{error}</Notice>}
+      <button type="submit" className="button primary">Apply dates</button>
+    </form>
+  </WorkspaceDialog>;
 }
 
 export function Overview(props: ReportProps) {
@@ -105,9 +138,9 @@ function OverviewReport({ events, connection, project, refresh, params }: Report
   const [query, setQuery] = useState<FunnelQuery>(() => ({
     ...defaultQuery, ...defaultWindow(params, project), steps: sample ? defaultSteps : activationSteps,
   }));
-  const [selected, select] = useState(() => {
-    const focus = Number(params.get("focus") ?? 2);
-    return Number.isInteger(focus) && focus >= 0 && focus < query.steps.length ? focus : 2;
+  const [selection, select] = useState(() => {
+    const focus = Number(params.get("focus") ?? NaN);
+    return Number.isInteger(focus) && focus >= 0 && focus < query.steps.length ? focus : undefined;
   });
   const [compare, setCompare] = useState(params.get("compare") === "1");
   const [shareUrl, setShareUrl] = useState("");
@@ -119,6 +152,7 @@ function OverviewReport({ events, connection, project, refresh, params }: Report
     useMemo(() => overview(events, dataWindow), [events, dataWindow]), undefined, refresh);
   const summary = health.data;
   const active = report.data;
+  const selected = selection ?? largestLossStep(active?.counts ?? []) ?? 0;
   const fact = active?.fact;
   const hasCohort = fact?.eligible != null;
 
@@ -133,26 +167,39 @@ function OverviewReport({ events, connection, project, refresh, params }: Report
   }
 
   return <>
-    <section className="overview-hero" aria-labelledby="overview-heading">
-      <div className="hero-copy">
-        <span className="hero-kicker"><Route size={17} /> Journey analytics</span>
-        <h1 id="overview-heading">Journey overview</h1>
-        <p>{descriptions.overview}</p>
-        {sample && <Link className="hero-setup" href="/projects/">Set up a project <ArrowRight size={15} /></Link>}
+    <Heading title="Journey overview" description="Follow conversion from the first event to the evidence behind each drop-off.">
+      <div className="button-row overview-actions">
+        <DateRange window={query} project={project} update={(window) => setQuery({ ...query, ...window })} />
+        <button className="button quiet" type="button" aria-haspopup="dialog" onClick={share}><Share2 size={16} /> Share report</button>
       </div>
-      {active && hasCohort && <JourneyRibbon counts={active.counts} />}
-      <div className="hero-stat">
-        <span>{sample ? "Checkout conversion" : "Signup conversion"}</span>
-        <strong>{formatRate(fact?.conversion_rate ?? null)}</strong>
-        <small>{hasCohort ? `${number(fact.completed)} of ${number(fact.eligible)} eligible sessions` : "Eligible sessions needed"}</small>
+    </Heading>
+    <section className="surface map-surface primary-report">
+      <div className="section-bar primary-report-heading">
+        <div><h2>{sample ? "From browse to purchase" : "From app open to signup"}</h2>
+          <p>{rangeLabel(query)} · UTC · {query.minutes}-minute conversion window</p></div>
+        <Link className="button quiet" href={reportLink(project, "funnels", queryParams(query))}><ListFilter size={16} /> Edit funnel</Link>
       </div>
-    </section>
-    <section className="activity-section">
-      <div className="plain-heading overview-toolbar"><div><h2>Activity summary</h2><p>{rangeLabel(query)} <span className="separator">·</span> UTC</p></div>
-        <div className="button-row">
-          <DateRange window={query} project={project} update={(window) => setQuery({ ...query, ...window })} />
-          <button className="button quiet" type="button" aria-haspopup="dialog" onClick={share}><Share2 size={16} /> Share report</button>
+      <Pending report={report} />
+      {active && <div className="map-and-evidence">
+        <div className="map-main">
+          <div className="conversion-heading"><div><span>{sample ? "Checkout conversion" : "Signup conversion"}</span>
+            <strong>{formatRate(fact?.conversion_rate ?? null)}</strong></div>
+            <p>{hasCohort ? `${number(fact.completed)} of ${number(fact.eligible)} eligible sessions completed` : "Conversion requires enough eligible sessions for this date range."}</p>
+          </div>
+          <JourneyMap steps={query.steps} counts={active.counts} selected={selected} onSelect={select} />
         </div>
+        <Evidence {...active} steps={query.steps} selected={selected} pathHref={reportLink(project, "paths", pathParams(query, selected))} storyHref={reportLink(project, "stories", storyParams(query, selected))} />
+      </div>}
+    </section>
+    {summary?.events === 0 && <section className="surface guidance"><div className="guidance-icon"><BookOpen size={19} /></div>
+      <div><h2>No events in this date range</h2><p>Choose a different date range or verify an event in tracking setup.</p></div>
+      <Link className="button quiet" href={sdkLink(project)}>Tracking setup</Link>
+    </section>}
+    <section className="activity-section">
+      <div className="plain-heading activity-heading"><div><h2>Activity summary</h2><p>{rangeLabel(query)} · UTC</p></div>
+        <button className="button quiet" type="button" onClick={() => setCompare(!compare)} aria-expanded={compare} aria-controls={compare ? "period-comparison" : undefined}>
+          <CalendarDays size={16} /> {compare ? "Hide comparison" : "Compare previous period"}
+        </button>
       </div>
       <Pending report={health} />
       {summary && <div className="metric-grid">
@@ -162,60 +209,14 @@ function OverviewReport({ events, connection, project, refresh, params }: Report
         <Metric icon={<CheckCircle2 size={18} />} label="Completed sessions" value={number(fact?.completed ?? null)} detail={sample ? "Reached the final checkout step" : "Reached the final signup step"} />
       </div>}
     </section>
-    <section className="surface map-surface">
-      <div className="section-bar">
-        <div><h2>{sample ? "From browse to purchase" : "From app open to signup"}</h2><p>{sample ? "Fictional checkout journey" : "Activation funnel"} <span className="separator">·</span> {query.minutes}-minute conversion window</p></div>
-        <Link className="button quiet" href={reportLink(project, "funnels", queryParams(query))}><ListFilter size={16} /> Edit funnel</Link>
-      </div>
-      <Pending report={report} />
-      {active && <div className="map-and-evidence">
-        <div className="map-main">
-          <JourneyMap steps={query.steps} counts={active.counts} selected={selected} onSelect={select} />
-          <div className="map-legend"><span><i /> Eligible sessions</span><span><i className="outline" /> Selected step</span><span className="legend-right">Event time · UTC</span></div>
-        </div>
-        <Evidence {...active} steps={query.steps} selected={selected} pathHref={reportLink(project, "paths", pathParams(query, selected))} storyHref={reportLink(project, "stories", storyParams(query, selected))} />
-      </div>}
-    </section>
-    {summary && <ActivityChart days={summary.days} window={dataWindow} />}
-    <div className="report-actions">
-      <button className="button quiet" onClick={() => setCompare(!compare)} aria-expanded={compare}>Compare previous period</button>
-      <Link className="text-link" href={reportLink(project, "events")}>Inspect events <ArrowRight size={15} /></Link>
-    </div>
     {compare && <Comparison events={events} connection={connection} project={project} refresh={refresh} window={dataWindow} current={summary} />}
-    <section className="surface guidance"><div className="guidance-icon"><BookOpen size={19} /></div>
-      <div><h2>Instrument your first event</h2><p>{sample ? "Use the SDK to add consent-aware tracking to an app." : "Copy your project settings and verify your first event."}</p></div>
-      <Link className="button quiet" href={sdkLink(project)}>{sample ? "SDK quickstart" : "Tracking setup"} <ArrowRight size={16} /></Link>
-    </section>
+    {summary && summary.events > 0 && <ActivityChart days={summary.days} window={dataWindow} />}
+    <div className="report-actions">
+      <Link className="button quiet" href={reportLink(project, "events")}>Inspect events</Link>
+      <Link className="text-link" href={sample ? "/projects/" : sdkLink(project)}>{sample ? "Set up a project" : "Tracking setup"}</Link>
+    </div>
     {shareUrl && <ShareReport close={() => setShareUrl("")} url={shareUrl} accessNote={sample ? undefined : connection ? "Recipients need access to the same collector project." : "This project’s data stays in this browser."} />}
   </>;
-}
-
-function JourneyRibbon({ counts }: { counts: (number | null)[] }) {
-  const gradientId = useId();
-  const start = Math.max(counts[0] ?? 1, 1);
-  const points = counts.map((count, index) => ({
-    x: 32 + index * 108, y: 40 + (1 - (count ?? 0) / start) * 86, thickness: 10 + (count ?? 0) / start * 40,
-  }));
-  const band = (side: 1 | -1, inner = 1) => {
-    const ordered = side === 1 ? points : [...points].reverse();
-    const y = (point: (typeof points)[number]) => point.y + side * point.thickness * inner;
-    return ordered.map((point, index) => {
-      if (index === 0) return `${side === 1 ? "M" : "L"}${point.x},${y(point)}`;
-      const previous = ordered[index - 1];
-      const mid = (point.x + previous.x) / 2;
-      return `C${mid},${y(previous)} ${mid},${y(point)} ${point.x},${y(point)}`;
-    }).join(" ");
-  };
-  return <svg className="journey-ribbon" viewBox="0 0 400 196" aria-hidden="true">
-    <defs><linearGradient id={gradientId} x2="1" y2="1"><stop stopColor="#56d6ac" stopOpacity=".32" /><stop offset="1" stopColor="#b1f7d8" stopOpacity=".09" /></linearGradient></defs>
-    <path d={`${band(1)} ${band(-1)}Z`} fill={`url(#${gradientId})`} stroke="#6ad0b0" strokeOpacity=".38" />
-    <path d={`${band(1, .54)} ${band(-1, .54)}Z`} fill={`url(#${gradientId})`} stroke="#76e1bb" strokeOpacity=".38" />
-    <path d={band(1, 0)} fill="none" stroke="#8be5c7" strokeDasharray="3 5" strokeOpacity=".72" />
-    {points.map(({ x, y, thickness }) => <g key={x}>
-      <line x1={x} y1={y - thickness - 9} x2={x} y2="183" stroke="#86e8c4" strokeOpacity=".22" strokeDasharray="2 6" />
-      <circle cx={x} cy={y} r="8" fill="#92eec7" fillOpacity=".20" /><circle cx={x} cy={y} r="3.2" fill="#b9f9dd" />
-    </g>)}
-  </svg>;
 }
 
 function Comparison({ events, connection, project, refresh, window, current }: ReportProps & { window: Window; current?: ReturnType<typeof overview> }) {
@@ -225,14 +226,18 @@ function Comparison({ events, connection, project, refresh, window, current }: R
   }), [window]);
   const report = useReport(connection, `/projects/${project}/overview?${new URLSearchParams(previous)}`,
     useMemo(() => overview(events, previous), [events, previous]), undefined, refresh);
-  return <section className="surface">
+  return <section id="period-comparison" className="surface">
     <div className="section-bar"><div><h2>Period comparison</h2><p>Equal-length UTC reporting periods.</p></div></div>
     <Pending report={report} />
     {report.data && current && <div className="table-scroll" tabIndex={0} role="region" aria-label="Period metrics">
       <table><caption className="sr-only">Activity comparison between the current and preceding period</caption>
-        <thead><tr><th scope="col">Metric</th><th scope="col">{rangeLabel(window)}</th><th scope="col">{rangeLabel(previous)}</th></tr></thead>
+        <thead><tr><th scope="col">Metric</th><th scope="col">{rangeLabel(window)}</th><th scope="col">{rangeLabel(previous)}</th><th scope="col">Change</th></tr></thead>
         <tbody>{([["visitors", "Anonymous visitors"], ["sessions", "Sessions"], ["events", "Accepted events"]] as const).map(([key, label]) =>
-          <tr key={key}><th scope="row">{label}</th><td>{number(current[key])}</td><td>{number(report.data![key])}</td></tr>)}</tbody>
+          {
+            const delta = current[key] - report.data![key];
+            return <tr key={key}><th scope="row">{label}</th><td>{number(current[key])}</td><td>{number(report.data![key])}</td>
+              <td className="comparison-change">{delta > 0 ? "+" : ""}{number(delta)}</td></tr>;
+          })}</tbody>
       </table>
     </div>}
   </section>;

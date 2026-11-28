@@ -9,6 +9,7 @@
 | Deletion and retention | PASS | PostgreSQL tests for raw, consent and derived removal. Live browser-to-PostgreSQL workflow. |
 | Static demo | PASS | Desktop and mobile Chromium flows cover project creation and synchronization across tabs. Simulated actions produced zero collector requests. Browsers without Web Locks use best-effort synchronization. |
 | Collector session and debugger | PASS | Unit tests cover token expiration and rejected sessions. The live browser test verifies that refreshing the debugger retrieves new receipts. |
+| Journey and setup redesign | PASS | Desktop and mobile Chromium checks cover custom UTC dates, share links, selection of the largest displayed drop-off, and event verification. PostgreSQL checks cover receipt isolation by project, tenant, and role. The live browser opens the exact test receipt. [Design research](docs/UI_UX_RESEARCH.md) |
 | Accessibility | PASS | Tested routes clear axe WCAG A/AA browser checks, keyboard and mobile reflow assertions |
 | Dependency and secret checks | PASS | Production pnpm and Python advisory checks returned no known vulnerabilities. Gitleaks found no leaks. Both CycloneDX inventories generated. |
 | Container build and live run | PASS | GitHub Actions built the Docker Compose stack and passed the authenticated browser-to-PostgreSQL flow. The managed development executor's Docker store ran out of space. |

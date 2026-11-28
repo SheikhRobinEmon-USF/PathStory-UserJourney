@@ -4,6 +4,8 @@ PathStory uses the property setup flow in Google Analytics and the event verific
 
 The interface uses Next.js App Router 16, React 19, TypeScript, Tailwind CSS 4, and self-hosted Geist. Native modal dialogs support workspace search and link sharing. The activity chart shows daily counts as a keyboard-accessible chart and table. The share link restores the dates, selected funnel step, and comparison setting. [Next.js static exports](https://nextjs.org/docs/app/guides/static-exports) and [W3C dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
 
+The overview opens on the largest displayed drop-off by count and shows the preceding-step denominator. Reporting periods support custom UTC dates, and the overview can compare activity totals with the preceding equal-length period. Tracking setup exposes the tracking plan and links directly to the accepted test receipt. [Industry research and redesign priorities](UI_UX_RESEARCH.md)
+
 ## Browser and connected workspaces
 
 GitHub Pages serves the analytics UI and a fictional demo. You can create browser projects, send simulated events, inspect them and build reports. The browser stores those projects locally.
