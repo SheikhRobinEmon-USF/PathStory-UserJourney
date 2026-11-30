@@ -1,12 +1,13 @@
 import json
 import os
 import runpy
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
 from app.analytics import DEFAULT_STEPS
 from app.db import ROOT, Base, Consent, Event, Settings, database, iso, sessions, utc_now
+from app.db import TestReceipt as SetupReceipt
 from app.ingest import CONTRACTS, PLAN, VALIDATOR
 from app.main import create_app
 from app.privacy import sweep
@@ -321,3 +322,94 @@ def test_project_onboarding_is_tenant_scoped_and_collects_first_event(stack):
     assert client.post(scoped + "/origins", headers=other, json={"allowed_origins": []}).status_code == 404
     assert client.post(scoped + "/origins", headers=admin, json={"allowed_origins": []}).status_code == 200
     assert collect(client, [body]).status_code == 403
+
+
+def test_setup_receipts_are_separate_from_reports_and_consent(stack, monkeypatch):
+    client, session = stack
+    auth = login(client, "analyst")
+    setup = PREFIX + "/test-receipts"
+    clock = datetime.fromisoformat("2026-11-05T12:00:00Z")
+    monkeypatch.setattr("app.main.utc_now", lambda: clock)
+    monkeypatch.setattr("app.ingest.utc_now", lambda: clock)
+
+    def reports():
+        return {
+            "overview": client.get(PREFIX + "/overview", headers=auth, params=WINDOW).json(),
+            "funnel": client.post(PREFIX + "/funnels/query", headers=auth, json=FUNNEL).json(),
+            "paths": client.post(PREFIX + "/paths/query", headers=auth, json=WINDOW | {
+                "anchor": "checkout_started", "direction": "after", "depth": 2, "minimum": 5
+            }).json(),
+            "retention": client.post(PREFIX + "/retention/query", headers=auth, json=WINDOW | {
+                "cohort": "product_viewed", "returning": "product_viewed", "interval": "day"
+            }).json(),
+            "story": client.post(PREFIX + "/stories", headers=auth, json={"query": FUNNEL}).json()["fact"],
+        }
+
+    baseline = reports()
+    setup_headers = auth | {"Origin": ORIGIN}
+    submitted = [event("app_opened", properties={}, occurred_at=iso(clock)) for _ in range(5)]
+    for item in submitted:
+        response = client.post(setup, headers=setup_headers, json={"events": [item]})
+        assert response.json() == {"results": [{"status": "accepted"}]}
+        receipt = client.get(setup + "/" + item["event_id"], headers=auth).json()
+        assert receipt == {
+            key: value for key, value in item.items() if key not in ("anonymous_id", "session_id")
+        } | {"received_at": iso(clock)}
+        assert client.get(PREFIX + "/events", headers=auth, params={"receipt": item["event_id"]}).json()["events"] == []
+
+    response = client.post(setup, headers=setup_headers, json={"events": [submitted[0]]})
+    assert response.json() == {"results": [{"status": "duplicate", "reason": "duplicate_event_id"}]}
+    with session() as db:
+        assert len(db.scalars(select(SetupReceipt)).all()) == 5
+        assert not db.scalars(select(Consent).where(
+            Consent.anonymous_id.in_([item["anonymous_id"] for item in submitted])
+        )).all()
+    assert reports() == baseline
+
+    genuine = event("app_opened", properties={}, occurred_at=iso(clock))
+    assert collect(client, [genuine]).json()["results"] == [{"status": "accepted", "reason": None}]
+    after = client.get(PREFIX + "/overview", headers=auth, params=WINDOW).json()
+    assert after["events"] == baseline["overview"]["events"] + 1
+
+
+def test_setup_receipt_permissions_bounds_and_expiry(stack, monkeypatch):
+    client, session = stack
+    admin, viewer, other = (login(client, role) for role in ("admin", "viewer", "other"))
+    path = PREFIX + "/test-receipts"
+    clock = NOW
+    monkeypatch.setattr("app.main.utc_now", lambda: clock)
+    sent = event("app_opened", properties={}, occurred_at=iso(NOW))
+    body = {"events": [sent]}
+    receipt_path = path + "/" + sent["event_id"]
+    origin = {"Origin": ORIGIN}
+    assert client.post(path, headers=origin, json=body).status_code == 401
+    assert client.get(receipt_path).status_code == 401
+    assert client.post(path, headers=origin | viewer, json=body).status_code == 403
+    assert client.get(receipt_path, headers=viewer).status_code == 403
+    assert client.post(path, headers=origin | other, json=body).status_code == 404
+    assert client.get(receipt_path, headers=other).status_code == 404
+    assert client.post(path, headers=admin | {"Origin": "https://outside.example"}, json=body).status_code == 403
+    assert client.post(path, headers=admin, json=body).status_code == 403
+    assert client.post(path, headers=admin | origin, json={"events": [sent, sent]}).status_code == 422
+    assert client.post(path, headers=admin | origin, json={"events": [event()]}).json()["results"][0]["status"] == "rejected"
+    assert client.post(path, headers=admin | origin, json=body).json()["results"][0]["status"] == "accepted"
+
+    project = client.post("/v1/projects", headers=admin, json={"name": "Separate project"}).json()["id"]
+    separate = "/v1/projects/" + project + "/test-receipts"
+    assert client.get(separate + "/" + sent["event_id"], headers=admin).status_code == 404
+    assert client.post(separate, headers=admin | origin, json=body).status_code == 403
+
+    for index in range(1, 21):
+        clock = NOW + timedelta(seconds=index * 60)
+        latest = event("app_opened", properties={}, occurred_at=iso(clock))
+        assert client.post(path, headers=admin | origin, json={"events": [latest]}).json()["results"][0]["status"] == "accepted"
+    assert client.get(receipt_path, headers=admin).status_code == 404
+    latest_path = path + "/" + latest["event_id"]
+    assert client.get(latest_path, headers=admin).status_code == 200
+    with session() as db:
+        assert len(db.scalars(select(SetupReceipt)).all()) == 20
+    clock += timedelta(hours=24)
+    assert client.get(latest_path, headers=admin).status_code == 404
+    with session.begin() as db:
+        sweep(db, now=clock)
+        assert not db.scalars(select(SetupReceipt)).all()

@@ -16,6 +16,7 @@ from . import analytics
 from .analytics import DEMO_END, DEMO_START, FunnelQuery, PathQuery, RetentionQuery, Window
 from .auth import Login, authorize, issue
 from .db import (
+    TEST_RECEIPT_TTL,
     DemoProfile,
     Diagnostic,
     Event,
@@ -23,12 +24,13 @@ from .db import (
     Settings,
     Story,
     Tenant,
+    TestReceipt,
     database,
     iso,
     sessions,
     utc_now,
 )
-from .ingest import PLAN, collect, read_batch, spend
+from .ingest import PLAN, collect, collect_test_receipt, read_batch, spend
 from .privacy import erase
 from .seed import bootstrap, reset, seed_if_new
 from .sql_funnel import postgres_funnel
@@ -187,6 +189,43 @@ def create_app(settings: Settings):
             return project_record(row)
 
     prefix = "/v1/projects/{project_id}"
+
+    @app.post(prefix + "/test-receipts")
+    async def create_test_receipt(request: Request, project_id: str):
+        origin = request.headers.get("Origin")
+        claims = authorize(request, settings, "analyst")
+        if origin not in settings.allowed_origins or origin not in settings.collect_origins:
+            raise HTTPException(403, "Origin outside dashboard or collector allowlist")
+        batch, payload_project = await read_batch(request, max_batch=1)
+
+        def persist():
+            with session.begin() as db:
+                project = db.scalar(select(Project).where(
+                    Project.id == project_id, Project.tenant_id == claims["tenant"]
+                ).with_for_update())
+                if project is None:
+                    raise HTTPException(404, "Project unavailable")
+                if origin not in project.allowed_origins:
+                    raise HTTPException(403, "Origin outside project allowlist")
+                if payload_project != project.id:
+                    return {"results": [{"status": "rejected", "reason": "project_mismatch"}]}
+                return collect_test_receipt(db, project, batch[0], utc_now())
+
+        return await run_in_threadpool(persist)
+
+    @app.get(prefix + "/test-receipts/{receipt_id}")
+    def read_test_receipt(request: Request, project_id: str, receipt_id: UUID):
+        with session() as db:
+            project = project_for(db, request, project_id, "analyst")
+            if request.headers.get("Origin") not in {*settings.allowed_origins, None}:
+                raise HTTPException(403, "Origin outside dashboard allowlist")
+            receipt = db.scalar(select(TestReceipt).where(
+                TestReceipt.project_id == project.id, TestReceipt.event_id == str(receipt_id),
+                TestReceipt.received_at > utc_now() - TEST_RECEIPT_TTL,
+            ))
+            if receipt is None:
+                raise HTTPException(404, "Test receipt has expired or is unavailable")
+            return receipt.record()
 
     @app.get(prefix + "/overview")
     def overview(request: Request, project_id: str, start: datetime = DEMO_START, end: datetime = DEMO_END):

@@ -6,8 +6,12 @@ The interface uses Next.js App Router 16, React 19, TypeScript, Tailwind CSS 4, 
 
 The overview opens on the largest displayed drop-off by count and shows the preceding-step denominator. Reporting periods support custom UTC dates, and the overview can compare activity totals with the preceding equal-length period. Tracking setup exposes the tracking plan and links directly to the accepted test receipt. [Industry research and redesign priorities](UI_UX_RESEARCH.md)
 
+**Send test event** opens a labeled **Test receipt** for a synthetic `app_opened`. Setup receipts appear through their exact link in the debugger. Each project keeps the newest 20 receipts for up to 24 hours. Connected verification requires an analyst or admin and an allowed dashboard origin. Reports, story facts, and the ordinary event stream use events from normal tracking.
+
 ## Browser and connected workspaces
 
 GitHub Pages serves the analytics UI and a fictional demo. You can create browser projects, send simulated events, inspect them and build reports. The browser stores those projects locally.
 
 To collect real events, start or deploy the FastAPI/PostgreSQL collector and choose **Connect collector** in the project workspace. Configure the exact frontend origin in `PATHSTORY_WEB_ORIGINS` and the app origins in `PATHSTORY_COLLECT_ORIGINS`. Live projects are tenant-scoped, and each project limits collection to its configured origins. To send a real test event from the dashboard, also include the dashboard origin in the collector and project collection allowlists. Use HTTPS for a collector reached from the public dashboard.
+
+Upgrade an existing collector to Alembic revision `0004` before using connected setup verification. Normal instrumentation continues to send consented SDK events to `/v1/collect`.

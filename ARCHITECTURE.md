@@ -24,6 +24,8 @@ The collector accepts one public project ID per request, enforces a project-wide
 
 The operator exchanges configured local credentials for a two-hour signed token. Dashboard reads scope every project to the token tenant. Viewers run aggregate reports, analysts additionally read the debugger and opted-in fictional journeys and pin stories, and admins additionally delete or reset data. Individual live-browser histories are unavailable.
 
+Tracking setup posts one synthetic `app_opened` to an analyst-or-admin endpoint with dashboard and collector origin checks. The server validates the standard SDK envelope and stores selected receipt fields in a project-scoped table with its own request budget. It keeps up to 20 receipts per project and the retention worker sweeps them after 24 hours. Stored receipts contain event metadata and omit subject and session IDs. Report queries and production consent records use the ordinary event ledger.
+
 The browser and API each compute reports from event rows. PostgreSQL calculates funnels in the database with ordered event groups. The fallback and other reports use bounded in-process computation. Sessions are derived for each report as late events can bridge a gap. This avoids stale materialized aggregates after erasure. Saved facts are snapshots invalidated on relevant deletion or expiration. The report version, query settings, last receipt and source count establish what each snapshot used.
 
 ## Metric definitions

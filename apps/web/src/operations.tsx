@@ -4,11 +4,11 @@ import { ArrowRight, BadgeCheck, Braces, Check, ChevronRight, Clipboard, Code2, 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { createPathStory } from "@pathstory/web";
+import { createPathStory, type Acknowledgement } from "@pathstory/web";
 import { trackingPlan } from "@pathstory/contracts";
 import { eventLabels, type ReceivedEvent, type Session } from "../../../packages/analytics";
 import { api, useReport, type Connection } from "./api";
-import { acceptDemo, deleteDemoSubject, localJourneys, profiles, resetDemo, updateLocalOrigins, useDemo } from "./demo";
+import { acceptDemoTest, deleteDemoSubject, demoTestReceipt, localJourneys, profiles, resetDemo, updateLocalOrigins, useDemo, type TestReceipt } from "./demo";
 import { demoProject, parseOrigins, reportLink, sdkLink, type AnalyticsProject } from "./navigation";
 import type { ReportProps } from "./reports";
 import { date, Empty, Heading, icons, Notice, Pending } from "./ui";
@@ -17,8 +17,32 @@ type Stream = { events: ReceivedEvent[]; next_cursor: string | null; diagnostics
 type EventsProps = ReportProps & { refreshStream: () => void };
 
 export function Events(props: EventsProps) {
-  const receipt = useSearchParams().get("receipt");
+  const params = useSearchParams();
+  const testReceipt = params.get("testReceipt");
+  if (testReceipt) return <SetupReceipt key={testReceipt} {...props} receipt={testReceipt} />;
+  const receipt = params.get("receipt");
   return <EventStream key={receipt} {...props} receipt={receipt} />;
+}
+
+function SetupReceipt({ project, connection, refresh, receipt }: EventsProps & { receipt: string }) {
+  const demo = useDemo();
+  const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(receipt);
+  const report = useReport<TestReceipt | null>(
+    validId && connection?.role !== "viewer" ? connection : null,
+    `/projects/${project}/test-receipts/${encodeURIComponent(receipt)}`,
+    connection || !validId ? null : demoTestReceipt(demo, project, receipt), undefined, refresh,
+  );
+  const unavailable = "This test receipt has expired or is unavailable in the current project.";
+  const missing = !report.loading && (!report.error || report.error === "Test receipt has expired or is unavailable") && !report.data;
+  return <>
+    <Heading title="Event debugger" description="Verify what the setup test accepted for this project." />
+    <section className="surface">
+      <div className="section-bar"><div><h2>Test receipt</h2><p>Setup tests are excluded from analytics.</p></div>
+        <Link className="button quiet" href={reportLink(project, "events")}>All events</Link></div>
+      {missing ? <Empty>{unavailable}</Empty> : <Pending report={report} />}
+      {report.data && <EventDetail event={report.data} test />}
+    </section>
+  </>;
 }
 
 function EventStream({ events, project, connection, refresh, refreshStream, receipt }: EventsProps & { receipt: string | null }) {
@@ -58,7 +82,7 @@ function EventStream({ events, project, connection, refresh, refreshStream, rece
             setSelected(undefined);
             refreshStream();
           }}><RefreshCw size={16} /> Refresh events</button>}
-          <Link className="button quiet" href={project === demoProject.id ? "/sample-store/" : sdkLink(project)}><Radio size={16} /> Send a test event</Link>
+          <Link className="button quiet" href={`${sdkLink(project)}#verify-collection`}><Radio size={16} /> Send a test event</Link>
         </div></div>
       {!receipt && <div className="switcher" aria-label="Collector stream view"><button aria-pressed={tab === "events"} onClick={() => setTab("events")}>Accepted events</button>
         <button aria-pressed={tab === "diagnostics"} onClick={() => { setTab("diagnostics"); setCursor([]); }}>Diagnostics</button></div>}
@@ -97,15 +121,17 @@ const diagnosticHints: Record<string, string> = {
   event_too_large: "Send only the properties required by the tracking plan.",
 };
 
-function EventDetail({ event }: { event: ReceivedEvent }) {
-  const { source, received_at, skew_seconds, ...payload } = event;
+function EventDetail({ event, test = false }: { event: ReceivedEvent | TestReceipt; test?: boolean }) {
+  const { received_at, ...payload } = event;
+  const source = "source" in event ? event.source : "setup";
+  const skewSeconds = "skew_seconds" in event ? event.skew_seconds : Math.trunc((Date.parse(received_at) - Date.parse(event.occurred_at)) / 1000);
   const fields = Object.entries(event.properties);
   return <aside className="event-detail"><div className="eyebrow"><BadgeCheck size={16} /> Accepted</div><h3>{eventLabels[event.event_name]}</h3><code>{event.event_name}</code>
-    <dl><dt>Tracking plan</dt><dd>{event.schema_version}</dd><dt>Occurred (UTC)</dt><dd>{event.occurred_at}</dd><dt>Received (UTC)</dt><dd>{received_at}</dd><dt>Receipt delay / skew</dt><dd>{skew_seconds ?? 0}s</dd>
-    <dt>Source</dt><dd>{source === "browser" ? "Browser · self-reported consent" : "Fictional demo"}</dd><dt>Event ID</dt><dd>{event.event_id}</dd></dl>
+    <dl><dt>Tracking plan</dt><dd>{event.schema_version}</dd><dt>Occurred (UTC)</dt><dd>{event.occurred_at}</dd><dt>Received (UTC)</dt><dd>{received_at}</dd><dt>Receipt delay / skew</dt><dd>{skewSeconds ?? 0}s</dd>
+    <dt>Source</dt><dd>{source === "setup" ? "Tracking setup" : source === "browser" ? "Browser · self-reported consent" : "Fictional demo"}</dd><dt>Event ID</dt><dd>{event.event_id}</dd></dl>
     <h4>Accepted properties</h4>
     {fields.length ? <dl className="event-properties">{fields.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}</dl> : <p className="muted">This event has no properties.</p>}
-    <details className="raw-envelope" open><summary>Raw envelope</summary><pre><code>{JSON.stringify(payload, null, 2)}</code></pre></details>
+    <details className="raw-envelope" open><summary>{test ? "Receipt metadata" : "Raw envelope"}</summary><pre><code>{JSON.stringify(payload, (key, value) => key === "source" || key === "skew_seconds" ? undefined : value, 2)}</code></pre></details>
   </aside>;
 }
 
@@ -224,6 +250,7 @@ export function SDK({ project, connection, onChange }: { project: AnalyticsProje
   const [receipt, setReceipt] = useState<string>();
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const snippet = integrationCode(project, connection?.endpoint ?? (project.demo ? "http://localhost:8000" : "https://analytics.example.com"));
+  const canVerify = connection?.role !== "viewer";
   const canSend = !connection || project.allowed_origins.includes(typeof window === "undefined" ? "" : window.location.origin);
 
   async function copy() {
@@ -235,16 +262,25 @@ export function SDK({ project, connection, onChange }: { project: AnalyticsProje
     setSending(true);
     setReceipt(undefined);
     setFeedback(undefined);
+    const path = `/projects/${project.id}/test-receipts`;
     const client = createPathStory({
-      projectId: project.id, endpoint: `${connection?.endpoint ?? ""}/v1/collect`, allowedEvents: ["app_opened"],
-      transport: connection ? undefined : (events, signal) => acceptDemo(events, project.id, signal),
+      projectId: project.id, endpoint: `${connection?.endpoint ?? ""}/v1${path}`, allowedEvents: ["app_opened"],
+      transport: async (events, signal) => {
+        if (!connection) return acceptDemoTest(events, project.id, signal);
+        try {
+          return (await api<{ results: Acknowledgement[] }>(path, connection, { events }, signal)).results;
+        } catch (error) {
+          if (!signal.aborted) setFeedback({ text: (error as Error).message, error: true });
+          throw error;
+        }
+      },
       onDiagnostic(result) {
-        if (result.status === "accepted" && result.event) {
+        if ((result.status === "accepted" || result.status === "duplicate") && result.event) {
           setReceipt(result.event.event_id);
           setFeedback({ text: "Test event accepted. Open the event debugger to inspect this receipt." });
         }
         if (result.status === "rejected" || result.status === "retry" || result.status === "dropped") {
-          setFeedback({ text: result.reason ?? "The collector could not accept this event.", error: true });
+          setFeedback((previous) => previous ?? { text: result.reason ?? "The collector could not accept this event.", error: true });
         }
       },
     });
@@ -288,10 +324,11 @@ export function SDK({ project, connection, onChange }: { project: AnalyticsProje
     </section>
     <section id="verify-collection" className="surface"><div className="section-bar"><div><h2>Verify collection</h2><p>Send a single <code>app_opened</code> event to this project.</p></div></div>
       <div className="editor-body verify-collection">
-        <p>{connection ? "This test sends an opted-in event from your current dashboard origin." : "Run a simulated event in this browser. It appears only in this project's debugger."}</p>
-        {!canSend && <Notice>Add this dashboard origin to the project allowlist to send a test event from here.</Notice>}
-        <div className="button-row"><button type="button" className="button primary" disabled={sending || !canSend} onClick={() => void send()}><Play size={15} /> {sending ? "Sending…" : "Send test event"}</button>
-          <Link className="button quiet" href={reportLink(project.id, "events", receipt ? new URLSearchParams({ receipt }) : undefined)}>Open event debugger</Link></div>
+        <p>The setup test creates a receipt that expires after 24 hours. It is excluded from analytics.</p>
+        {!canVerify ? <Notice>An analyst or admin can send a test event.</Notice> : !canSend &&
+          <Notice>Add this dashboard origin to the project allowlist to send a test event from here.</Notice>}
+        <div className="button-row"><button type="button" className="button primary" disabled={sending || !canVerify || !canSend} onClick={() => void send()}><Play size={15} /> {sending ? "Sending…" : "Send test event"}</button>
+          <Link className="button quiet" href={reportLink(project.id, "events", receipt ? new URLSearchParams({ testReceipt: receipt }) : undefined)}>Open event debugger</Link></div>
         {feedback && <Notice type={feedback.error ? "error" : "success"}>{feedback.text}</Notice>}
       </div>
     </section>

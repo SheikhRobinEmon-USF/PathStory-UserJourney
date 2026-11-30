@@ -29,7 +29,7 @@ Open <http://localhost:3000> and use **Connect collector**. The Compose build fi
 
 1. Open **Analytics projects** and create a project for your app. Enter origins enabled by the collector.
 2. Copy the SDK configuration from **Tracking setup**. A project can collect consented app opens, signup events, and the other events in its tracking plan.
-3. Verify the first receipt in **Events**. Choose **Last 7 days** to see newly collected activity.
+3. Send a setup test and open its **Test receipt** in the debugger. Setup tests stay out of analytics. Send a consented event from your app and choose **Last 7 days** to see that activity.
 4. Open a funnel drop-off, follow its path, and export the story as JSON. The export includes only aggregate facts and query settings.
 5. Use **Privacy & settings** to verify and remove a subject’s event history.
 

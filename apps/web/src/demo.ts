@@ -11,8 +11,11 @@ export const profiles = [
   { id: "anon-00007", label: "Studio shopper C" },
 ];
 type LocalDiagnostic = Diagnostic & { project?: string };
-type DemoState = { local: ReceivedEvent[]; removed: string[]; stories: Story[]; diagnostics: LocalDiagnostic[]; projects: AnalyticsProject[] };
-const initial: DemoState = { local: [], removed: [], stories: [], diagnostics: [], projects: [] };
+export type TestReceipt = Pick<ReceivedEvent, "event_id" | "event_name" | "project_id" | "schema_version" | "occurred_at" | "received_at" | "properties" | "consent_category">;
+type DemoState = { local: ReceivedEvent[]; removed: string[]; stories: Story[]; diagnostics: LocalDiagnostic[]; projects: AnalyticsProject[]; testReceipts: TestReceipt[] };
+const initial: DemoState = { local: [], removed: [], stories: [], diagnostics: [], projects: [], testReceipts: [] };
+const testReceiptLifetime = 24 * 60 * 60 * 1000;
+const testReceiptLimit = 20;
 const key = "pathstory-fictional-demo-v1";
 let current = initial;
 let storedSnapshot: string | null | undefined;
@@ -35,6 +38,7 @@ function load() {
       stories: Array.isArray(saved?.stories) ? saved.stories : [],
       diagnostics: Array.isArray(saved?.diagnostics) ? saved.diagnostics : [],
       projects: Array.isArray(saved?.projects) ? saved.projects : [],
+      testReceipts: Array.isArray(saved?.testReceipts) ? saved.testReceipts.filter((receipt: TestReceipt) => receipt && Date.parse(receipt.received_at) > Date.now() - testReceiptLifetime) : [],
     };
   } catch {
     if (current === initial) current = { ...initial };
@@ -131,6 +135,38 @@ export function acceptDemo(batch: EventEnvelope[], project = demoProject.id, sig
   }, signal);
 }
 
+export function demoTestReceipt(state: DemoState, project: string, eventId: string) {
+  const cutoff = Date.now() - testReceiptLifetime;
+  return state.testReceipts.find((receipt) =>
+    receipt.project_id === project && receipt.event_id === eventId && Date.parse(receipt.received_at) > cutoff,
+  ) ?? null;
+}
+
+export function acceptDemoTest(batch: EventEnvelope[], project: string, signal?: AbortSignal): Promise<Acknowledgement[]> {
+  return update<Acknowledgement[]>((state) => {
+    const event = batch[0];
+    if (batch.length !== 1) return [state, batch.map(() => ({ status: "rejected", reason: "invalid_setup_event" }))];
+    if (!validEnvelope(event)) return [state, [{ status: "rejected", reason: "schema_mismatch" }]];
+    if (event.project_id !== project || (project !== demoProject.id && !state.projects.some((item) => item.id === project))) {
+      return [state, [{ status: "rejected", reason: "project_mismatch" }]];
+    }
+    if (event.event_name !== "app_opened" || "user_id" in event) {
+      return [state, [{ status: "rejected", reason: "invalid_setup_event" }]];
+    }
+    if (demoTestReceipt(state, project, event.event_id)) return [state, [{ status: "duplicate", reason: "duplicate_event_id" }]];
+    const now = Date.now();
+    const active = state.testReceipts.filter((receipt) => Date.parse(receipt.received_at) > now - testReceiptLifetime);
+    const receipt: TestReceipt = {
+      project_id: project, event_id: event.event_id, event_name: event.event_name, schema_version: event.schema_version,
+      occurred_at: event.occurred_at, received_at: new Date(now).toISOString(), properties: event.properties,
+      consent_category: event.consent_category,
+    };
+    const others = active.filter((item) => item.project_id !== project);
+    const recent = active.filter((item) => item.project_id === project).slice(0, testReceiptLimit - 1);
+    return [{ ...state, testReceipts: [receipt, ...recent, ...others] }, [{ status: "accepted" }]];
+  }, signal);
+}
+
 export async function recordDiagnostic(item: Diagnostic, project = demoProject.id) {
   if (item.status !== "rejected" && item.status !== "duplicate" && item.status !== "dropped") return;
   await update((state) => [{
@@ -145,6 +181,7 @@ export function resetDemo() {
     removed: state.removed.filter((subject) => subject.includes(":")),
     stories: state.stories.filter((story) => story.fact.project_id !== demoProject.id),
     diagnostics: state.diagnostics.filter((item) => item.project && item.project !== demoProject.id),
+    testReceipts: state.testReceipts.filter((receipt) => receipt.project_id !== demoProject.id),
   }, undefined]);
 }
 

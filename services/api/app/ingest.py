@@ -8,11 +8,23 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException, Request
 from jsonschema import Draft202012Validator
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from .db import ROOT, Budget, Consent, Diagnostic, Event, Project, Tenant, Tombstone, utc_now
+from .db import (
+    ROOT,
+    TEST_RECEIPT_TTL,
+    Budget,
+    Consent,
+    Diagnostic,
+    Event,
+    Project,
+    Tenant,
+    TestReceipt,
+    Tombstone,
+    utc_now,
+)
 
 CONTRACTS = ROOT / "packages" / "contracts"
 PLAN = json.loads((CONTRACTS / "tracking-plan.json").read_text())
@@ -23,6 +35,8 @@ MAX_BATCH = 100
 MAX_EVENT_BYTES = 1200
 MAX_FUTURE_SECONDS = 300
 MAX_LATE_DAYS = 7
+TEST_RECEIPT_LIMIT = 20
+TEST_RECEIPTS_PER_MINUTE = 30
 
 
 def reject_constant(value):
@@ -38,7 +52,7 @@ def unique_keys(items):
     return result
 
 
-async def read_batch(request: Request):
+async def read_batch(request: Request, max_batch=MAX_BATCH):
     size = 0
     chunks = []
     async for chunk in request.stream():
@@ -53,7 +67,9 @@ async def read_batch(request: Request):
     if not isinstance(body, dict) or set(body) != {"events"} or not isinstance(body["events"], list):
         raise HTTPException(422, "Expected an events array")
     batch = body["events"]
-    if not 1 <= len(batch) <= MAX_BATCH:
+    if max_batch == 1 and len(batch) != 1:
+        raise HTTPException(422, "A setup test must contain exactly one event")
+    if not 1 <= len(batch) <= max_batch:
         raise HTTPException(422, "Batch must contain 1–100 events")
     ids = {
         event["project_id"]
@@ -119,6 +135,31 @@ def validate_event(event, project_id, earliest, now):
     if (occurred - now).total_seconds() > MAX_FUTURE_SECONDS:
         return "future_clock_skew", None
     return None, occurred
+
+
+def collect_test_receipt(db, project, event, now):
+    # The caller holds the project row lock, including while pruning old receipts.
+    if not spend(db, f"test-receipts:{project.id}", 1, TEST_RECEIPTS_PER_MINUTE, now):
+        raise HTTPException(429, "Project test budget exhausted", headers={"Retry-After": "60"})
+    reason, occurred = validate_event(event, project.id, now - timedelta(days=MAX_LATE_DAYS), now)
+    if reason or event["event_name"] != "app_opened" or "user_id" in event:
+        return {"results": [{"status": "rejected", "reason": reason or "invalid_setup_event"}]}
+
+    scope = TestReceipt.project_id == project.id
+    db.execute(delete(TestReceipt).where(scope, TestReceipt.received_at <= now - TEST_RECEIPT_TTL))
+    event_id = event["event_id"]
+    if db.get(TestReceipt, (project.id, event_id)) is not None:
+        return {"results": [{"status": "duplicate", "reason": "duplicate_event_id"}]}
+    db.add(TestReceipt(
+        project_id=project.id, event_id=event_id, event_name=event["event_name"],
+        schema_version=event["schema_version"], occurred_at=occurred, received_at=now,
+    ))
+    db.flush()
+    stale = select(TestReceipt.event_id).where(scope).order_by(
+        TestReceipt.received_at.desc(), TestReceipt.event_id.desc()
+    ).offset(TEST_RECEIPT_LIMIT)
+    db.execute(delete(TestReceipt).where(scope, TestReceipt.event_id.in_(stale)))
+    return {"results": [{"status": "accepted"}]}
 
 
 def collect(db, settings, batch, project_id, origin, now=None):

@@ -6,6 +6,7 @@ from uuid import uuid4
 from sqlalchemy import delete, or_, select
 
 from .db import (
+    TEST_RECEIPT_TTL,
     Budget,
     Consent,
     DeleteJob,
@@ -15,6 +16,7 @@ from .db import (
     Project,
     Story,
     Tenant,
+    TestReceipt,
     Tombstone,
     iso,
     utc_now,
@@ -95,5 +97,6 @@ def sweep(db, now=None):
         )
     db.execute(delete(Diagnostic).where(Diagnostic.received_at < now - timedelta(days=7)))
     db.execute(delete(DeleteJob).where(DeleteJob.completed_at < now - timedelta(days=30)))
+    db.execute(delete(TestReceipt).where(TestReceipt.received_at <= now - TEST_RECEIPT_TTL))
     db.execute(delete(Budget).where(Budget.minute < int(now.timestamp()) // 60 - 5))
     db.execute(delete(Tombstone).where(Tombstone.expires_at <= now))

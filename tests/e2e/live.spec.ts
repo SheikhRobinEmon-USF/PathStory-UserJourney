@@ -32,7 +32,7 @@ test("authorized collector receives opted-in browser events and deletes them", a
   await expect(page.locator(".event-detail pre")).not.toContainText(subject);
 });
 
-test("an admin creates a collector project and refreshes its event stream", async ({ page }) => {
+test("an admin verifies an isolated receipt and refreshes normal collection", async ({ page }) => {
   test.skip(process.env.PATHSTORY_LIVE_E2E !== "1", "Requires the local API and PostgreSQL");
   await page.goto("/");
   await page.getByRole("button", { name: "Connect local collector" }).click();
@@ -48,28 +48,30 @@ test("an admin creates a collector project and refreshes its event stream", asyn
   await expect(page.getByRole("heading", { name: "Tracking setup" })).toBeVisible();
   await expect(page.getByText("Collector endpoint", { exact: true })).toBeVisible();
   const project = new URL(page.url()).searchParams.get("project");
-  const receipt = page.waitForResponse((response) => response.url().endsWith("/v1/collect"));
+  const receipt = page.waitForResponse((response) => response.url().endsWith("/test-receipts") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Send test event" }).click();
   const first = await receipt;
   expect(first.ok()).toBe(true);
   const event = first.request().postDataJSON().events[0];
   await expect(page.getByText("Test event accepted.", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "Open event debugger" }).click();
-  await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
-  await expect(page.locator(".event-detail pre")).toContainText(project!);
+  await expect(page.getByRole("heading", { name: "Test receipt" })).toBeVisible();
   await expect(page.locator(".event-detail pre")).toContainText(event.event_id);
-  expect(new URL(page.url()).searchParams.get("receipt")).toBe(event.event_id);
+  await expect(page.locator(".event-detail pre")).not.toContainText("anonymous_id");
+  expect(new URL(page.url()).searchParams.get("testReceipt")).toBe(event.event_id);
   await page.getByRole("link", { name: "All events" }).click();
-  await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
+  await expect(page.getByText(/No accepted events yet/)).toBeVisible();
 
   const eventId = crypto.randomUUID();
-  const second = await page.request.post(first.url(), {
+  const second = await page.request.post(new URL("/v1/collect", first.url()).toString(), {
     headers: { Origin: new URL(page.url()).origin },
     data: { events: [{ ...event, event_id: eventId, occurred_at: new Date().toISOString() }] },
   });
   expect(await second.json()).toMatchObject({ results: [{ status: "accepted" }] });
-  await expect(page.getByRole("button", { name: "App opened" })).toHaveCount(1);
   await page.getByRole("button", { name: "Refresh events" }).click();
-  await expect(page.getByRole("button", { name: "App opened" })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "App opened" })).toHaveCount(1);
   await expect(page.locator(".event-detail pre")).toContainText(eventId);
+  await expect(page.locator(".event-detail pre")).toContainText(project!);
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page.locator(".metric").filter({ hasText: "Accepted events" }).locator(".metric-value")).toHaveText("1");
 });

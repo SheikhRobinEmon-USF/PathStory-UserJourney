@@ -3,7 +3,7 @@
 import json
 import os
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import JSON, DateTime, ForeignKey, ForeignKeyConstraint, Index, String, create_engine
@@ -12,6 +12,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 ROOT = Path(__file__).resolve().parents[3]
 JSONValue = JSON().with_variant(JSONB, "postgresql")
+TEST_RECEIPT_TTL = timedelta(hours=24)
 
 
 def utc_now():
@@ -77,6 +78,32 @@ class Event(Base):
             "received_at": iso(self.received_at),
             "source": self.source,
             "skew_seconds": self.skew_seconds,
+        }
+
+
+class TestReceipt(Base):
+    __tablename__ = "setup_test_receipts"
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    event_name: Mapped[str] = mapped_column(String(48))
+    schema_version: Mapped[str] = mapped_column(String(8))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        Index("test_receipts_project_time", "project_id", "received_at", "event_id"),
+        Index("test_receipts_expiry", "received_at"),
+    )
+
+    def record(self):
+        return {
+            "event_id": self.event_id,
+            "project_id": self.project_id,
+            "event_name": self.event_name,
+            "schema_version": self.schema_version,
+            "occurred_at": iso(self.occurred_at),
+            "received_at": iso(self.received_at),
+            "properties": {},
+            "consent_category": "analytics",
         }
 
 

@@ -136,18 +136,57 @@ test("a visitor creates a fresh browser project and verifies its first event", a
   await page.getByRole("button", { name: "Send test event" }).click();
   await expect(page.getByText("Test event accepted.", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "Open event debugger" }).click();
-  await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
-  const receipt = new URL(page.url()).searchParams.get("receipt");
+  await expect(page.getByRole("heading", { name: "Test receipt" })).toBeVisible();
+  const receipt = new URL(page.url()).searchParams.get("testReceipt");
   expect(receipt).toMatch(/^[a-f0-9-]{36}$/);
   await expect(page.locator(".event-detail pre")).toContainText(project!);
   await expect(page.locator(".event-detail pre")).toContainText(receipt!);
   await page.reload();
-  await expect(page.getByRole("button", { name: "App opened" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Test receipt" })).toBeVisible();
+  await expect(page.locator(".event-detail pre")).toContainText(receipt!);
+  await expect(page.locator(".event-detail pre")).not.toContainText("anonymous_id");
   await navigate(page, "Overview");
   await expect(page.getByRole("heading", { name: "From app open to signup" })).toBeVisible();
-  await expect(page.locator(".metric").filter({ hasText: "Accepted events" }).locator(".metric-value")).toHaveText("1");
+  await expect(page.locator(".metric").filter({ hasText: "Accepted events" }).locator(".metric-value")).toHaveText("0");
   await page.goto(`${prefix}/events/`);
   await expect(page.locator(".event-detail pre:visible")).toContainText('"project_id": "demo-store"');
+});
+
+test("five setup receipts leave seeded analytics and exported facts identical", async ({ page }) => {
+  const now = new Date("2026-11-05T12:00:00Z");
+  await page.clock.setFixedTime(now);
+  const views = ["overview", "funnels", "paths", "retention"];
+  async function snapshot() {
+    const results: string[] = [];
+    for (const view of views) {
+      await page.goto(`${prefix}/${view}/`);
+      await expect(page.getByRole("heading", { name: { overview: "Activity summary", funnels: "Conversion results", paths: "Path graph", retention: "Return by cohort" }[view] })).toBeVisible();
+      results.push(await page.locator("main").innerText());
+    }
+    await page.goto(`${prefix}/stories/`);
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export JSON" }).click()]);
+    const stream = await file.createReadStream();
+    let contents = "";
+    for await (const chunk of stream!) contents += chunk;
+    return [...results, contents];
+  }
+  const baseline = await snapshot();
+  const receiptUrls = new Set<string>();
+  for (let index = 0; index < 5; index++) {
+    await page.goto("/sdk/");
+    await page.getByRole("button", { name: "Send test event" }).click();
+    await expect(page.getByText("Test event accepted.", { exact: false })).toBeVisible();
+    await page.getByRole("link", { name: "Open event debugger" }).click();
+    await expect(page.getByRole("heading", { name: "Test receipt" })).toBeVisible();
+    const id = new URL(page.url()).searchParams.get("testReceipt");
+    await expect(page.locator(".event-detail pre")).toContainText(id!);
+    receiptUrls.add(page.url());
+  }
+  expect(receiptUrls.size).toBe(5);
+  expect(await snapshot()).toEqual(baseline);
+  await page.clock.setFixedTime(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+  await page.goto([...receiptUrls][0]);
+  await expect(page.getByText("This test receipt has expired or is unavailable in the current project.")).toBeVisible();
 });
 
 test("custom report dates are validated, inclusive in UTC, and preserved in a share link", async ({ page }) => {
