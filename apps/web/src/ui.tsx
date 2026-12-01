@@ -10,11 +10,14 @@ export const icons = {
 };
 
 export const number = (value: number | null) => value === null ? "—" : new Intl.NumberFormat("en-US").format(value);
+// ICU versions disagree on spacing: Node emits thin and narrow no-break spaces in ranges and times,
+// while browsers emit ordinary spaces. Normalize so prerendered and hydrated text match exactly.
+const plainSpaces = (text: string) => text.replace(/[\u2009\u202f]/g, " ");
 export const date = (value: string, options?: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", ...options }).format(new Date(value));
-export const rangeLabel = (window: Window) => new Intl.DateTimeFormat("en-US", {
+  plainSpaces(new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", ...options }).format(new Date(value)));
+export const rangeLabel = (window: Window) => plainSpaces(new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC", month: "short", day: "numeric", year: "numeric",
-}).formatRange(new Date(window.start), new Date(Date.parse(window.end) - 1));
+}).formatRange(new Date(window.start), new Date(Date.parse(window.end) - 1)));
 
 export function Notice({ children, type = "neutral" }: { children: ReactNode; type?: "neutral" | "error" | "success" }) {
   return <p className={`notice ${type}`} role={type === "error" ? "alert" : "status"}>{children}</p>;
