@@ -15,3 +15,9 @@ GitHub Pages serves the analytics UI and a fictional demo. You can create browse
 To collect real events, start or deploy the FastAPI/PostgreSQL collector and choose **Connect collector** in the project workspace. Configure the exact frontend origin in `PATHSTORY_WEB_ORIGINS` and the app origins in `PATHSTORY_COLLECT_ORIGINS`. Live projects are tenant-scoped, and each project limits collection to its configured origins. To send a real test event from the dashboard, also include the dashboard origin in the collector and project collection allowlists. Use HTTPS for a collector reached from the public dashboard.
 
 Upgrade an existing collector to Alembic revision `0004` before using connected setup verification. Normal instrumentation continues to send consented SDK events to `/v1/collect`.
+
+## Funnel revenue opportunity
+
+Select a transition in **Funnels**, then enter the assumed lift in percentage points and the expected USD value per final conversion. For intermediate transitions, the calculator holds the observed downstream completion rate constant. The stage lift is capped at the remaining drop-off. The output uses the same date range, counting unit, segment, and conversion window as the funnel and identifies the source fact. Forecasts use fractional expected completions and round revenue to cents. Inputs stay in the report page and are separate from saved facts.
+
+For the fictional checkout funnel, a one-percentage-point lift at Add to cart and $50 per final conversion estimates $98.27. At the final purchase transition the same assumptions estimate $118.00. These scenarios use observed counts and assumed uplift. Controlled experiments are needed to estimate actual uplift.

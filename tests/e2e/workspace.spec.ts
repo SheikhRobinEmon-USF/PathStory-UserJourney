@@ -261,3 +261,18 @@ test("browser projects created in separate tabs are preserved and synchronized",
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(other.getByRole("link", { name: "Live cross-tab project", exact: true })).toBeVisible();
 });
+
+test("models revenue from the selected funnel stage without changing the evidence", async ({ page }) => {
+  await page.goto(`${prefix}/funnels/`);
+  const scenario = page.getByRole("region", { name: "Funnel revenue opportunity" });
+  await scenario.getByLabel("Expected value per final conversion (USD)").fill("50");
+  await expect(scenario.getByText("$98.27", { exact: true })).toBeVisible();
+  await expect(scenario.getByText("319 of 461 sessions reached this step (69.2%).")).toBeVisible();
+  await page.getByRole("button", { name: /Purchase completed/ }).click();
+  await expect(scenario.getByText("$118.00", { exact: true })).toBeVisible();
+  await expect(scenario.getByText("$6,800.00", { exact: true })).toBeVisible();
+  await scenario.getByLabel("Hypothetical uplift (percentage points)").fill("100");
+  await expect(scenario.getByText("Uplift capped at 100% stage conversion.")).toBeVisible();
+  await page.getByRole("button", { name: /Product viewed/ }).click();
+  await expect(scenario.getByText("Select a funnel step after the entry step.")).toBeVisible();
+});

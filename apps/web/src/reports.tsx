@@ -12,6 +12,7 @@ import {
 import { api, useReport, type Connection } from "./api";
 import { ActivityChart } from "./activity-chart";
 import { pinDemo } from "./demo";
+import { RevenueOpportunity } from "./revenue-opportunity";
 import { demoProject, reportLink, sdkLink, subscribeToLocation } from "./navigation";
 import { date, Empty, Evidence, exportFact, Heading, icons, JourneyMap, largestLossStep, Notice, number, Pending, Progress, rangeLabel } from "./ui";
 import { ShareReport, WorkspaceDialog } from "./workspace-dialog";
@@ -177,7 +178,7 @@ function OverviewReport({ events, connection, project, refresh, params }: Report
       <div className="section-bar primary-report-heading">
         <div><h2>{sample ? "From browse to purchase" : "From app open to signup"}</h2>
           <p>{rangeLabel(query)} · UTC · {query.minutes}-minute conversion window</p></div>
-        <Link className="button quiet" href={reportLink(project, "funnels", queryParams(query))}><ListFilter size={16} /> Edit funnel</Link>
+        <Link className="button quiet" href={reportLink(project, "funnels", storyParams(query, selected))}><ListFilter size={16} /> Edit funnel</Link>
       </div>
       <Pending report={report} />
       {active && <div className="map-and-evidence">
@@ -255,12 +256,12 @@ function EventSelect({ value, change, options = eventNames, label }: { value: Ev
 
 export function Funnels(props: ReportProps) {
   const params = useSearchParams();
-  return <FunnelBuilder key={params.toString()} {...props} initial={initialQuery(params, props.project)} />;
+  return <FunnelBuilder key={params.toString()} {...props} initial={initialQuery(params, props.project)} focus={Number(params.get("focus") ?? 1)} />;
 }
 
-function FunnelBuilder({ events, connection, project, refresh, initial }: ReportProps & { initial: FunnelQuery }) {
+function FunnelBuilder({ events, connection, project, refresh, initial, focus }: ReportProps & { initial: FunnelQuery; focus: number }) {
   const [query, setQuery] = useState(initial);
-  const [selected, select] = useState(1);
+  const [selected, select] = useState(Number.isInteger(focus) && focus >= 0 && focus < initial.steps.length ? focus : 1);
   const report = useReport(connection, `/projects/${project}/funnels/query`,
     useMemo(() => funnel(events, query, undefined, project), [events, query, project]), query, refresh);
   const data = report.data;
@@ -301,6 +302,7 @@ function FunnelBuilder({ events, connection, project, refresh, initial }: Report
       <details className="panel-details"><summary>Metric definition and caveats</summary><ul>{data.fact.caveats.map((caveat) => <li key={caveat}>{caveat}</li>)}</ul>
       <p>Each {query.entity} is counted once at the furthest level reached. Repeated starts get a new window. A session ends at a gap of 30 minutes or more. Visitor funnels can cross session boundaries.</p></details></>}
     </section>
+    {data && <RevenueOpportunity fact={data.fact} counts={data.counts} selected={active} />}
   </>;
 }
 
