@@ -1,12 +1,13 @@
 "use client";
 
-import { Activity, Boxes, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, CircleHelp, Code2, GitFork, LayoutGrid, LogIn, Menu, NotebookPen, Search, Settings2, ShieldCheck, ShoppingBag, UsersRound, X } from "lucide-react";
+import { Activity, Boxes, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, CircleHelp, Code2, GitFork, LayoutGrid, ListChecks, LogIn, Menu, NotebookPen, Search, Settings2, ShieldCheck, ShoppingBag, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { api, apiUrl, getConnection, setConnection, subscribeConnection, useReport, type Connection } from "./api";
 import { demoEvents, useDemo } from "./demo";
 import { collectorOrigin, demoProject, reportLink, sdkLink, subscribeToLocation, titles, type AnalyticsProject, type View } from "./navigation";
 import { Events, People, SDK, Settings } from "./operations";
+import { ExperimentTraffic } from "./experiment-traffic";
 import { Projects } from "./projects";
 import { Funnels, Overview, Paths, Retention, Stories } from "./reports";
 import { SampleStore } from "./sample";
@@ -18,6 +19,7 @@ const reports = [
   { key: "funnels", label: "Funnels", icon: GitFork }, { key: "paths", label: "Paths", icon: GitFork, rotate: true },
   { key: "retention", label: "Retention", icon: ChartNoAxesColumnIncreasing }, { key: "people", label: "People", icon: UsersRound },
   { key: "stories", label: "Stories", icon: NotebookPen },
+  { key: "experiments", label: "Experiment traffic", icon: ListChecks },
 ] as const;
 const pageHints: Partial<Record<View, string>> = {
   overview: "Checkout conversion, activity and evidence",
@@ -26,6 +28,7 @@ const pageHints: Partial<Record<View, string>> = {
   paths: "Trace transitions around a chosen event",
   retention: "How often visitors return",
   people: "Consented fictional timelines",
+  experiments: "Check A/B assignment and exposure",
   stories: "Pinned analysis and fact exports",
   sdk: "Instrument a first-party web application",
   "sample-store": "Try consent and event collection",
@@ -115,6 +118,7 @@ function WorkspaceContent({ view, projectId }: { view: View; projectId: string }
             {view === "retention" && <Retention {...props} />}
             {view === "stories" && <Stories {...props} stories={demo.stories.filter((story) => story.fact.project_id === projectId)} changed={changed} />}
             {view === "events" && <Events {...props} refreshStream={changed} />}
+            {view === "experiments" && <ExperimentTraffic />}
             {view === "people" && <People {...props} />}
             {view === "settings" && <Settings {...props} changed={changed} />}
             {view === "sdk" && active && <SDK key={connection ? connection.endpoint : "browser"} project={active} connection={connection} onChange={changedProjects} />}

@@ -276,3 +276,28 @@ test("models revenue from the selected funnel stage without changing the evidenc
   await page.getByRole("button", { name: /Product viewed/ }).click();
   await expect(scenario.getByText("Select a funnel step after the entry step.")).toBeVisible();
 });
+
+test("imports A/B assignments locally and screens sample ratio mismatch", async ({ page }) => {
+  const collectorRequests: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("/v1/")) collectorRequests.push(request.url()); });
+  await page.goto(`${prefix}/experiments/`);
+  const results = page.getByRole("region", { name: "Allocation integrity" });
+  await page.getByRole("button", { name: "Mismatch 65/35", exact: true }).click();
+  await expect(results.getByText(/Sample ratio mismatch/)).toBeVisible();
+  await expect(results.getByText("A: 65% · B: 35%")).toBeVisible();
+  await expect(results.getByText("10,000 unique assignments analyzed", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Balanced 80/20", exact: true }).click();
+  await expect(results.getByText("Allocation within threshold.")).toBeVisible();
+
+  const rows = Array.from({ length: 20 }, (_, index) => `unit-${index},${index % 2 === 0 ? "A" : "B"}`);
+  await page.getByLabel("Expected allocation to A (%)").fill("50");
+  await page.getByLabel("Import assignment CSV").setInputFiles({
+    name: "assignments.csv", mimeType: "text/csv", buffer: Buffer.from(["unit_id,variant", ...rows, "unit-0,A"].join("\n")),
+  });
+  await expect(results.getByText("Imported assignments", { exact: true })).toBeVisible();
+  await expect(results.getByText("20 unique assignments analyzed · Repeated rows ignored: 1")).toBeVisible();
+  await expect(results.getByText("Allocation within threshold.")).toBeVisible();
+  await page.getByLabel("Expected allocation to A (%)").fill("99");
+  await expect(results.getByText(/Insufficient sample/)).toBeVisible();
+  expect(collectorRequests).toEqual([]);
+});

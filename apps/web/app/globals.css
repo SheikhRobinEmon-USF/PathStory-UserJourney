@@ -434,3 +434,10 @@ tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
 @media (max-width: 730px) {
   .revenue-scenario { grid-template-columns: 1fr; }
 }
+
+.integrity-inputs { display: grid; gap: 14px; }
+.integrity-inputs .table-scroll { margin: 0; }
+.integrity-bar { display: grid; gap: 5px; }
+.integrity-track { height: 12px; border-radius: 9px; background: #a8d7c3; overflow: hidden; }
+.integrity-track span { display: block; width: var(--share-a); height: 100%; background: var(--teal); }
+.integrity-bar > span { font-size: .875rem; color: var(--muted); }
