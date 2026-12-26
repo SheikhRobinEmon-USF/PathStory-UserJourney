@@ -16,6 +16,7 @@ local:
 seed:
 	python3 scripts/generate_events.py
 	python3 scripts/generate_contract.py
+	python3 scripts/generate_activation_cases.py
 
 test:
 	pnpm test

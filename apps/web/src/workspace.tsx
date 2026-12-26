@@ -1,12 +1,13 @@
 "use client";
 
-import { Activity, Boxes, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, CircleHelp, Code2, GitFork, LayoutGrid, ListChecks, LogIn, Menu, NotebookPen, Search, Settings2, ShieldCheck, ShoppingBag, UsersRound, X } from "lucide-react";
+import { Activity, Boxes, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, CircleHelp, Code2, GitFork, LayoutGrid, ListChecks, LogIn, Menu, NotebookPen, Search, Settings2, ShieldCheck, ShoppingBag, Timer, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { api, apiUrl, getConnection, setConnection, subscribeConnection, useReport, type Connection } from "./api";
 import { demoEvents, useDemo } from "./demo";
 import { collectorOrigin, demoProject, reportLink, sdkLink, subscribeToLocation, titles, type AnalyticsProject, type View } from "./navigation";
 import { Events, People, SDK, Settings } from "./operations";
+import { ActivationTiming } from "./activation-timing";
 import { ExperimentTraffic } from "./experiment-traffic";
 import { Projects } from "./projects";
 import { Funnels, Overview, Paths, Retention, Stories } from "./reports";
@@ -17,7 +18,8 @@ import { WorkspaceSearch } from "./workspace-dialog";
 const reports = [
   { key: "overview", label: "Overview", icon: LayoutGrid }, { key: "events", label: "Events", icon: Activity },
   { key: "funnels", label: "Funnels", icon: GitFork }, { key: "paths", label: "Paths", icon: GitFork, rotate: true },
-  { key: "retention", label: "Retention", icon: ChartNoAxesColumnIncreasing }, { key: "people", label: "People", icon: UsersRound },
+  { key: "retention", label: "Retention", icon: ChartNoAxesColumnIncreasing },
+  { key: "activation", label: "Activation timing", icon: Timer }, { key: "people", label: "People", icon: UsersRound },
   { key: "stories", label: "Stories", icon: NotebookPen },
   { key: "experiments", label: "Experiment traffic", icon: ListChecks },
 ] as const;
@@ -27,6 +29,7 @@ const pageHints: Partial<Record<View, string>> = {
   funnels: "Build an ordered conversion report",
   paths: "Trace transitions around a chosen event",
   retention: "How often visitors return",
+  activation: "Time to first value and activation rate",
   people: "Consented fictional timelines",
   experiments: "Check A/B assignment and exposure",
   stories: "Pinned analysis and fact exports",
@@ -116,6 +119,7 @@ function WorkspaceContent({ view, projectId }: { view: View; projectId: string }
             {view === "funnels" && <Funnels {...props} />}
             {view === "paths" && <Paths {...props} />}
             {view === "retention" && <Retention {...props} />}
+            {view === "activation" && <ActivationTiming {...props} />}
             {view === "stories" && <Stories {...props} stories={demo.stories.filter((story) => story.fact.project_id === projectId)} changed={changed} />}
             {view === "events" && <Events {...props} refreshStream={changed} />}
             {view === "experiments" && <ExperimentTraffic />}

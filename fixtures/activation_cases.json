@@ -1,0 +1,1823 @@
+{
+ "description": "Fictional visitors with declared activation outcomes. Times are UTC.",
+ "query": {
+  "start": "2026-11-05T00:00:00.000Z",
+  "end": "2026-11-11T00:00:00.000Z",
+  "start_event": "product_viewed",
+  "activation_event": "purchase_completed",
+  "hours": 48
+ },
+ "segments": [
+  "furniture",
+  "lighting"
+ ],
+ "minimum": 5,
+ "visitors": [
+  {
+   "visitor": "anon-act-f01",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 600000
+  },
+  {
+   "visitor": "anon-act-f02",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 1200000
+  },
+  {
+   "visitor": "anon-act-f03",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 1800000
+  },
+  {
+   "visitor": "anon-act-f04",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 2400000
+  },
+  {
+   "visitor": "anon-act-f05",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 3000000
+  },
+  {
+   "visitor": "anon-act-f06",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 3600000
+  },
+  {
+   "visitor": "anon-act-f07",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 4200000
+  },
+  {
+   "visitor": "anon-act-f08",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 4800000
+  },
+  {
+   "visitor": "anon-act-f09",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 5400000
+  },
+  {
+   "visitor": "anon-act-f10",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 6000000
+  },
+  {
+   "visitor": "anon-act-f11",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 6600000
+  },
+  {
+   "visitor": "anon-act-f12",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 7200000
+  },
+  {
+   "visitor": "anon-act-f13",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 7800000
+  },
+  {
+   "visitor": "anon-act-f14",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 8400000
+  },
+  {
+   "visitor": "anon-act-f15",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 9000000
+  },
+  {
+   "visitor": "anon-act-f16",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 9600000
+  },
+  {
+   "visitor": "anon-act-f17",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 10200000
+  },
+  {
+   "visitor": "anon-act-f18",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 10800000
+  },
+  {
+   "visitor": "anon-act-f19",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 11400000
+  },
+  {
+   "visitor": "anon-act-f20",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 12000000
+  },
+  {
+   "visitor": "anon-act-f21",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 12600000
+  },
+  {
+   "visitor": "anon-act-f22",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 13200000
+  },
+  {
+   "visitor": "anon-act-f23",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 13800000
+  },
+  {
+   "visitor": "anon-act-f24",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 14400000
+  },
+  {
+   "visitor": "anon-act-f25",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 15000000
+  },
+  {
+   "visitor": "anon-act-f26",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 15600000
+  },
+  {
+   "visitor": "anon-act-f27",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 16200000
+  },
+  {
+   "visitor": "anon-act-f28",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 16800000
+  },
+  {
+   "visitor": "anon-act-f29",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 17400000
+  },
+  {
+   "visitor": "anon-act-f30",
+   "category": "furniture",
+   "outcome": "activated",
+   "duration_ms": 18000000
+  },
+  {
+   "visitor": "anon-act-l1",
+   "category": "lighting",
+   "outcome": "activated",
+   "duration_ms": 3600000
+  },
+  {
+   "visitor": "anon-act-l2",
+   "category": "lighting",
+   "outcome": "activated",
+   "duration_ms": 7200000
+  },
+  {
+   "visitor": "anon-act-l3",
+   "category": "lighting",
+   "outcome": "activated",
+   "duration_ms": 10800000
+  },
+  {
+   "visitor": "anon-act-l4",
+   "category": "lighting",
+   "outcome": "activated",
+   "duration_ms": 14400000
+  },
+  {
+   "visitor": "anon-act-l5",
+   "category": "lighting",
+   "outcome": "activated",
+   "duration_ms": 18000000
+  },
+  {
+   "visitor": "anon-act-l6",
+   "category": "lighting",
+   "outcome": "activated",
+   "duration_ms": 21600000
+  },
+  {
+   "visitor": "anon-act-l7",
+   "category": "lighting",
+   "outcome": "missed",
+   "duration_ms": null
+  },
+  {
+   "visitor": "anon-act-l8",
+   "category": "lighting",
+   "outcome": "missed",
+   "duration_ms": null
+  },
+  {
+   "visitor": "anon-act-repeat",
+   "category": "textiles",
+   "outcome": "activated",
+   "duration_ms": 90000000
+  },
+  {
+   "visitor": "anon-act-dup",
+   "category": "textiles",
+   "outcome": "activated",
+   "duration_ms": 7200000
+  },
+  {
+   "visitor": "anon-act-deadline",
+   "category": "textiles",
+   "outcome": "activated",
+   "duration_ms": 172800000
+  },
+  {
+   "visitor": "anon-act-late",
+   "category": "textiles",
+   "outcome": "missed",
+   "duration_ms": null
+  },
+  {
+   "visitor": "anon-act-tie-after",
+   "category": "textiles",
+   "outcome": "activated",
+   "duration_ms": 0
+  },
+  {
+   "visitor": "anon-act-tie-before",
+   "category": "textiles",
+   "outcome": "missed",
+   "duration_ms": null
+  },
+  {
+   "visitor": "anon-act-micro",
+   "category": "textiles",
+   "outcome": "activated",
+   "duration_ms": 0
+  },
+  {
+   "visitor": "anon-act-before",
+   "category": "textiles",
+   "outcome": "missed",
+   "duration_ms": null
+  },
+  {
+   "visitor": "anon-act-earlier",
+   "category": "textiles",
+   "outcome": "excluded",
+   "duration_ms": null
+  },
+  {
+   "visitor": "anon-act-recent1",
+   "category": "textiles",
+   "outcome": "immature",
+   "duration_ms": null
+  },
+  {
+   "visitor": "anon-act-recent2",
+   "category": "textiles",
+   "outcome": "immature",
+   "duration_ms": null
+  },
+  {
+   "visitor": "anon-act-recent3",
+   "category": "textiles",
+   "outcome": "immature",
+   "duration_ms": null
+  },
+  {
+   "visitor": "anon-act-recent4",
+   "category": "textiles",
+   "outcome": "immature",
+   "duration_ms": null
+  },
+  {
+   "visitor": "anon-act-recent5",
+   "category": "textiles",
+   "outcome": "immature",
+   "duration_ms": null
+  },
+  {
+   "visitor": "anon-act-recent6",
+   "category": "textiles",
+   "outcome": "immature",
+   "duration_ms": null
+  }
+ ],
+ "events": [
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000001",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f01",
+   "session_id": "session-act-f01",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T01:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000002",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f01",
+   "session_id": "session-act-f01",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T01:10:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000003",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f02",
+   "session_id": "session-act-f02",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T02:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000004",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f02",
+   "session_id": "session-act-f02",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T02:20:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000005",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f03",
+   "session_id": "session-act-f03",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T03:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000006",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f03",
+   "session_id": "session-act-f03",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T03:30:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000007",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f04",
+   "session_id": "session-act-f04",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T04:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000008",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f04",
+   "session_id": "session-act-f04",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T04:40:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000009",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f05",
+   "session_id": "session-act-f05",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T05:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000000a",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f05",
+   "session_id": "session-act-f05",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T05:50:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000000b",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f06",
+   "session_id": "session-act-f06",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T06:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000000c",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f06",
+   "session_id": "session-act-f06",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T07:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000000d",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f07",
+   "session_id": "session-act-f07",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T07:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000000e",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f07",
+   "session_id": "session-act-f07",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T08:10:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000000f",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f08",
+   "session_id": "session-act-f08",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T08:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000010",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f08",
+   "session_id": "session-act-f08",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T09:20:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000011",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f09",
+   "session_id": "session-act-f09",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T09:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000012",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f09",
+   "session_id": "session-act-f09",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T10:30:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000013",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f10",
+   "session_id": "session-act-f10",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T10:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000014",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f10",
+   "session_id": "session-act-f10",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T11:40:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000015",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f11",
+   "session_id": "session-act-f11",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T11:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000016",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f11",
+   "session_id": "session-act-f11",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T12:50:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000017",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f12",
+   "session_id": "session-act-f12",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T12:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000018",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f12",
+   "session_id": "session-act-f12",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T14:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000019",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f13",
+   "session_id": "session-act-f13",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T13:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000001a",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f13",
+   "session_id": "session-act-f13",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T15:10:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000001b",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f14",
+   "session_id": "session-act-f14",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T14:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000001c",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f14",
+   "session_id": "session-act-f14",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T16:20:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000001d",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f15",
+   "session_id": "session-act-f15",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T15:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000001e",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f15",
+   "session_id": "session-act-f15",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T17:30:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000001f",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f16",
+   "session_id": "session-act-f16",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T16:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000020",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f16",
+   "session_id": "session-act-f16",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T18:40:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000021",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f17",
+   "session_id": "session-act-f17",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T17:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000022",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f17",
+   "session_id": "session-act-f17",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T19:50:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000023",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f18",
+   "session_id": "session-act-f18",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T18:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000024",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f18",
+   "session_id": "session-act-f18",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T21:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000025",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f19",
+   "session_id": "session-act-f19",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T19:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000026",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f19",
+   "session_id": "session-act-f19",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T22:10:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000027",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f20",
+   "session_id": "session-act-f20",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T20:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000028",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f20",
+   "session_id": "session-act-f20",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T23:20:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000029",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f21",
+   "session_id": "session-act-f21",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T21:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000002a",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f21",
+   "session_id": "session-act-f21",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T00:30:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000002b",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f22",
+   "session_id": "session-act-f22",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T22:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000002c",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f22",
+   "session_id": "session-act-f22",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T01:40:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000002d",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f23",
+   "session_id": "session-act-f23",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T23:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000002e",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f23",
+   "session_id": "session-act-f23",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T02:50:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000002f",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f24",
+   "session_id": "session-act-f24",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T00:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000030",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f24",
+   "session_id": "session-act-f24",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T04:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000031",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f25",
+   "session_id": "session-act-f25",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T01:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000032",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f25",
+   "session_id": "session-act-f25",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T05:10:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000033",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f26",
+   "session_id": "session-act-f26",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T02:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000034",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f26",
+   "session_id": "session-act-f26",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T06:20:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000035",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f27",
+   "session_id": "session-act-f27",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T03:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000036",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f27",
+   "session_id": "session-act-f27",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T07:30:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000037",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f28",
+   "session_id": "session-act-f28",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T04:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000038",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f28",
+   "session_id": "session-act-f28",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T08:40:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000039",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f29",
+   "session_id": "session-act-f29",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T05:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000003a",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f29",
+   "session_id": "session-act-f29",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T09:50:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000003b",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f30",
+   "session_id": "session-act-f30",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T06:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "furniture"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000003c",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-f30",
+   "session_id": "session-act-f30",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T11:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000003d",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l1",
+   "session_id": "session-act-l1",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T01:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "lighting"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000003e",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l1",
+   "session_id": "session-act-l1",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T02:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000003f",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l2",
+   "session_id": "session-act-l2",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T02:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "lighting"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000040",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l2",
+   "session_id": "session-act-l2",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T04:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000041",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l3",
+   "session_id": "session-act-l3",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T03:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "lighting"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000042",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l3",
+   "session_id": "session-act-l3",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T06:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000043",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l4",
+   "session_id": "session-act-l4",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T04:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "lighting"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000044",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l4",
+   "session_id": "session-act-l4",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T08:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000045",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l5",
+   "session_id": "session-act-l5",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T05:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "lighting"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000046",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l5",
+   "session_id": "session-act-l5",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T10:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000047",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l6",
+   "session_id": "session-act-l6",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T06:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "lighting"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000048",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l6",
+   "session_id": "session-act-l6",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-06T12:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000049",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l7",
+   "session_id": "session-act-l7",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T07:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "lighting"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000004a",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-l8",
+   "session_id": "session-act-l8",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-06T08:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "lighting"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000004b",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-repeat",
+   "session_id": "session-act-repeat",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-07T00:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000004c",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-repeat",
+   "session_id": "session-act-repeat",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-08T00:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000004d",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-repeat",
+   "session_id": "session-act-repeat",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-08T01:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000004e",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-dup",
+   "session_id": "session-act-dup",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-07T00:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000004f",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-dup",
+   "session_id": "session-act-dup",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-07T02:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000050",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-dup",
+   "session_id": "session-act-dup",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-07T03:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000051",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-deadline",
+   "session_id": "session-act-deadline",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-07T00:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000052",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-deadline",
+   "session_id": "session-act-deadline",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-09T00:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000053",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-late",
+   "session_id": "session-act-late",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-07T00:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000054",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-late",
+   "session_id": "session-act-late",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-09T00:00:00.001Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000ff01",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-tie-after",
+   "session_id": "session-act-tie-after",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-07T05:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000ff02",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-tie-after",
+   "session_id": "session-act-tie-after",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-07T05:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000ff04",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-tie-before",
+   "session_id": "session-act-tie-before",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-07T05:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000ff03",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-tie-before",
+   "session_id": "session-act-tie-before",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-07T05:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000ff05",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-micro",
+   "session_id": "session-act-micro",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-07T05:00:00.0009Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000ff06",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-micro",
+   "session_id": "session-act-micro",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-07T05:00:00.0001Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000005b",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-before",
+   "session_id": "session-act-before",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-07T00:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000005c",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-before",
+   "session_id": "session-act-before",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-07T01:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000005d",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-earlier",
+   "session_id": "session-act-earlier",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-04T12:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000005e",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-earlier",
+   "session_id": "session-act-earlier",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-05T01:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-00000000005f",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-earlier",
+   "session_id": "session-act-earlier",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-05T02:00:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000060",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-recent1",
+   "session_id": "session-act-recent1",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-09T00:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000061",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-recent1",
+   "session_id": "session-act-recent1",
+   "event_name": "purchase_completed",
+   "occurred_at": "2026-11-09T00:05:00.000Z",
+   "properties": {
+    "cart_count": 1,
+    "amount_band": "50-99"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000062",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-recent2",
+   "session_id": "session-act-recent2",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-09T01:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000063",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-recent3",
+   "session_id": "session-act-recent3",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-09T02:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000064",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-recent4",
+   "session_id": "session-act-recent4",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-09T03:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000065",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-recent5",
+   "session_id": "session-act-recent5",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-09T04:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  },
+  {
+   "schema_version": "1.0",
+   "event_id": "acac0000-0000-4000-8000-000000000066",
+   "project_id": "demo-store",
+   "anonymous_id": "anon-act-recent6",
+   "session_id": "session-act-recent6",
+   "event_name": "product_viewed",
+   "occurred_at": "2026-11-09T05:00:00.000Z",
+   "properties": {
+    "product_id": "p-12",
+    "category": "textiles"
+   },
+   "consent_category": "analytics"
+  }
+ ],
+ "expected": {
+  "overall": {
+   "eligible": 46,
+   "activated": 41,
+   "not_activated": 5,
+   "activation_rate": 0.8913043478260869,
+   "median_ms": 9600000,
+   "p90_ms": 18000000,
+   "histogram": [
+    {
+     "upper_ms": 300000,
+     "count": 2
+    },
+    {
+     "upper_ms": 1800000,
+     "count": 3
+    },
+    {
+     "upper_ms": 3600000,
+     "count": 4
+    },
+    {
+     "upper_ms": 21600000,
+     "count": 30
+    },
+    {
+     "upper_ms": 86400000,
+     "count": 0
+    },
+    {
+     "upper_ms": 172800000,
+     "count": 2
+    }
+   ]
+  },
+  "immature": 6,
+  "comparison": [
+   {
+    "segment": "furniture",
+    "eligible": 30,
+    "activated": 30,
+    "not_activated": 0,
+    "activation_rate": 1.0,
+    "median_ms": 9000000,
+    "p90_ms": 16200000
+   },
+   {
+    "segment": "lighting",
+    "eligible": 8,
+    "activated": 6,
+    "not_activated": 2,
+    "activation_rate": 0.75,
+    "median_ms": 10800000,
+    "p90_ms": 21600000
+   }
+  ],
+  "source_event_count": 101
+ }
+}

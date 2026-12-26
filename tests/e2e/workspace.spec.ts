@@ -301,3 +301,44 @@ test("imports A/B assignments locally and screens sample ratio mismatch", async 
   await expect(results.getByText(/Insufficient sample/)).toBeVisible();
   expect(collectorRequests).toEqual([]);
 });
+
+test("measures time to first value with thresholded comparison and an aggregate export", async ({ page }, testInfo) => {
+  const collectorRequests: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("/v1/")) collectorRequests.push(request.url()); });
+  await page.goto(`${prefix}/funnels/`);
+  await page.getByRole("link", { name: "Measure time from product viewed to purchase completed" }).click();
+  await expect(page.getByRole("heading", { name: "Activation timing" })).toBeVisible();
+  await expect(page.getByLabel("Start event")).toHaveValue("product_viewed");
+  await expect(page.getByLabel("Activation event")).toHaveValue("purchase_completed");
+  await page.getByLabel("Completion window").selectOption("168");
+  const reading = "62 of 168 eligible visitors reached purchase completed within 7 days of their first product viewed (36.9%). Median 9 min; 90th percentile 1 d.";
+  await expect(page.getByText(reading)).toBeVisible();
+  await expect(page.locator(".metric").filter({ hasText: "Excluded as immature" }).locator(".metric-value")).toHaveText("120");
+  const distribution = page.getByRole("table", { name: /Elapsed time from entry to activation among 62/ });
+  await expect(distribution.getByRole("row", { name: /5 min to 30 min 51/ })).toBeVisible();
+
+  await page.getByLabel("Compare entry categories").selectOption("furniture,lighting");
+  const comparison = page.getByRole("table", { name: "Activation rate and timing by entry category" });
+  await expect(comparison.getByRole("row", { name: /Furniture 72 30 41.7%/ })).toBeVisible();
+  await expect(comparison.getByRole("row", { name: /Lighting 48 16 33.3%/ })).toBeVisible();
+  await expect(page.getByText("Hypothesis to test, not a finding")).toBeVisible();
+
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export JSON" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^pathstory-activation-[0-9a-f]{8}\.json$/);
+  let contents = "";
+  for await (const chunk of (await download.createReadStream())!) contents += chunk;
+  const report = JSON.parse(contents);
+  expect(report.fact).toMatchObject({ query_version: "activation-v1", eligible: 168, activated: 62, percentile_method: "nearest-rank" });
+  expect(report.comparison).toHaveLength(2);
+  expect(contents).not.toMatch(/anonymous_id|event_id|anon-/);
+
+  await page.getByLabel("Activation event").selectOption("product_viewed");
+  await expect(page.getByText("Choose different start and activation events.")).toHaveAttribute("role", "alert");
+  await page.getByLabel("Activation event").selectOption("add_to_cart");
+  await page.getByLabel("Start event").selectOption("checkout_started");
+  await expect(page.getByLabel("Compare entry categories")).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
+  if (process.env.PATHSTORY_SCREENSHOTS) await page.screenshot({ path: testInfo.outputPath("activation.png"), fullPage: true });
+  expect(collectorRequests).toEqual([]);
+});

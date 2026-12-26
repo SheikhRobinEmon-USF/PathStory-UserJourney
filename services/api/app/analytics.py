@@ -25,6 +25,25 @@ DAY = 86400
 GAP = 30 * 60
 DEMO_START = datetime(2026, 11, 1, tzinfo=UTC)
 DEMO_END = datetime(2026, 11, 15, tzinfo=UTC)
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+MILLISECOND = timedelta(milliseconds=1)
+MINUTE_MS, HOUR_MS, DAY_MS = 60_000, 3_600_000, 86_400_000
+HISTOGRAM_BOUNDS_MS = [
+    5 * MINUTE_MS, 30 * MINUTE_MS, HOUR_MS, 6 * HOUR_MS, DAY_MS, 3 * DAY_MS, 7 * DAY_MS, 14 * DAY_MS, 30 * DAY_MS
+]
+CATEGORY_EVENTS = ("product_viewed", "add_to_cart")
+# Lowercase forms of eventLabels in packages/analytics so caveat text matches the browser engine.
+LABELS = {
+    "product_viewed": "product viewed",
+    "add_to_cart": "added to cart",
+    "checkout_started": "checkout started",
+    "purchase_completed": "purchase completed",
+    "shipping_viewed": "shipping viewed",
+    "page_viewed": "page viewed",
+    "app_opened": "app opened",
+    "signup_started": "signup started",
+    "signup_completed": "signup completed",
+}
 
 
 class Window(BaseModel):
@@ -52,6 +71,21 @@ class FunnelQuery(Window):
     def valid_segment(self):
         if self.segment != "all" and "category" not in PLAN["events"][self.steps[0]]["properties"]:
             raise ValueError("A category filter requires a category-bearing first step")
+        return self
+
+
+class ActivationQuery(Window):
+    start_event: Name
+    activation_event: Name
+    hours: int = Field(ge=1, le=720, strict=True)
+    segments: list[Literal["furniture", "lighting", "textiles"]] = Field(default_factory=list, max_length=2)
+
+    @model_validator(mode="after")
+    def valid_definition(self):
+        if self.start_event == self.activation_event:
+            raise ValueError("Choose different start and activation events")
+        if self.segments and (len(set(self.segments)) != 2 or self.start_event not in CATEGORY_EVENTS):
+            raise ValueError("A comparison requires two different categories and a category-bearing start event")
         return self
 
 
@@ -262,3 +296,172 @@ def retention(events, query, minimum):
         }
         for day, row in sorted(cohorts.items())
     ]
+
+
+def milliseconds(value):
+    """Whole milliseconds since the epoch, truncated the same way browsers parse timestamps."""
+    return (value - EPOCH) // MILLISECOND
+
+
+def event_ms(event):
+    return milliseconds(datetime.fromisoformat(event["occurred_at"]))
+
+
+def activation_entries(events, query):
+    """Return (category, immature, duration_ms) for each visitor whose first known start is in the window."""
+    start, end = milliseconds(query.start), milliseconds(query.end)
+    window = query.hours * HOUR_MS
+    by_visitor = defaultdict(list)
+    for event in events:
+        stamp = event_ms(event)
+        if stamp < end:
+            by_visitor[event["anonymous_id"]].append((stamp, event["event_id"], event))
+    entries = []
+    for group in by_visitor.values():
+        group.sort(key=lambda item: (item[0], item[1]))
+        first = next((index for index, item in enumerate(group) if item[2]["event_name"] == query.start_event), None)
+        if first is None:
+            continue
+        entered, _, entry = group[first]
+        if entered < start:
+            continue
+        category = entry["properties"].get("category")
+        if entered + window >= end:
+            entries.append((category, True, None))
+            continue
+        elapsed = None
+        for stamp, _, candidate in group[first + 1 :]:
+            if stamp > entered + window:
+                break
+            if candidate["event_name"] == query.activation_event:
+                elapsed = stamp - entered
+                break
+        entries.append((category, False, elapsed))
+    return Counter(entries)
+
+
+def nearest_rank(ordered, percent):
+    return ordered[(percent * len(ordered) + 99) // 100 - 1] if ordered else None
+
+
+def activation_summary(entries, minimum):
+    mature = sum(count for (_, immature, _), count in entries.items() if not immature)
+    durations = sorted(
+        duration
+        for (_, immature, duration), count in entries.items()
+        if not immature and duration is not None
+        for _ in range(count)
+    )
+    if mature < minimum:
+        empty = dict.fromkeys(
+            ("eligible", "activated", "not_activated", "activation_rate", "median_ms", "p90_ms")
+        )
+        return empty, [], False
+    timing = len(durations) >= minimum
+    return (
+        {
+            "eligible": mature,
+            "activated": len(durations),
+            "not_activated": mature - len(durations),
+            "activation_rate": len(durations) / mature,
+            "median_ms": nearest_rank(durations, 50) if timing else None,
+            "p90_ms": nearest_rank(durations, 90) if timing else None,
+        },
+        durations,
+        timing,
+    )
+
+
+def activation_result(entries, source_count, watermark, query, minimum, project_id):
+    """Thresholded aggregate report. Mirrors activationResult in packages/analytics."""
+    overall, durations, timing = activation_summary(entries, minimum)
+    suppressed = overall["eligible"] is None
+    histogram = None
+    if timing:
+        window = query.hours * HOUR_MS
+        bounds = [bound for bound in HISTOGRAM_BOUNDS_MS if bound < window] + [window]
+        histogram = [{"upper_ms": upper, "count": 0} for upper in bounds]
+        for value in durations:
+            histogram[next(index for index, upper in enumerate(bounds) if value <= upper)]["count"] += 1
+    immature = sum(count for (_, is_immature, _), count in entries.items() if is_immature)
+
+    comparison = None
+    status = "withheld" if query.segments else "off"
+    if not suppressed and len(query.segments) == 2:
+        parts = [
+            {
+                "segment": segment,
+                **activation_summary(
+                    Counter({key: count for key, count in entries.items() if key[0] == segment}), minimum
+                )[0],
+            }
+            for segment in query.segments
+        ]
+        remainder = overall["eligible"] - sum(part["eligible"] or 0 for part in parts)
+        # Withhold the pair when either side, or the entries outside it, could be derived below the threshold.
+        if all(part["eligible"] is not None for part in parts) and (remainder == 0 or remainder >= minimum):
+            comparison, status = parts, "shown"
+
+    canonical = "|".join(
+        [
+            "activation",
+            project_id,
+            iso(query.start),
+            iso(query.end),
+            query.start_event,
+            query.activation_event,
+            str(query.hours),
+            *query.segments,
+        ]
+    )
+    checksum = 2166136261
+    for char in canonical:
+        checksum = ((checksum ^ ord(char)) * 16777619) & 0xFFFFFFFF
+    return {
+        "overall": overall | {"histogram": histogram},
+        "suppressed": suppressed,
+        "comparison": comparison,
+        "comparison_status": status,
+        "immature": None if suppressed or 0 < immature < minimum else immature,
+        "fact": {
+            "id": f"activation-{checksum:08x}",
+            "project_id": project_id,
+            "query": query.record(),
+            "query_version": "activation-v1",
+            "percentile_method": "nearest-rank",
+            "source_watermark": None if suppressed else watermark,
+            "source_event_count": None if suppressed else source_count,
+            **overall,
+            "caveats": [
+                (
+                    f"Visitors enter on their first known {LABELS[query.start_event]} event. "
+                    f"Entries need {query.hours} hours of follow-up before the report cutoff."
+                ),
+                (
+                    f"Timing uses the first {LABELS[query.activation_event]} event after entry. The deadline is "
+                    "inclusive. Percentiles use the nearest-rank method among activated visitors."
+                ),
+                "Late arrivals and deletions can change counts. Elapsed time alone cannot establish cause.",
+            ]
+            + (
+                [f"Counts hidden below {minimum} eligible visitors."]
+                if suppressed
+                else []
+                if timing
+                else [f"Timing hidden below {minimum} activated visitors."]
+            ),
+        },
+    }
+
+
+def activation(events, query, minimum, project_id):
+    start, end = milliseconds(query.start), milliseconds(query.end)
+    scoped = [event for event in events if start <= event_ms(event) < end]
+    return activation_result(
+        activation_entries(events, query),
+        len(scoped),
+        max((event["received_at"] for event in scoped), default=None),
+        query,
+        minimum,
+        project_id,
+    )

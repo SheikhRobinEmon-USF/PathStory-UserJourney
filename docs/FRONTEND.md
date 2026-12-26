@@ -22,6 +22,12 @@ Select a transition in **Funnels**, then enter the assumed lift in percentage po
 
 For the fictional checkout funnel, a one-percentage-point lift at Add to cart and $50 per final conversion estimates $98.27. At the final purchase transition the same assumptions estimate $118.00. These scenarios use observed counts and assumed uplift. Controlled experiments are needed to estimate actual uplift.
 
+## Activation timing
+
+Open **Activation timing**, or follow **Measure time from …** under a funnel. Choose a start event, a meaningful activation event, and a completion window from one hour to 30 days. The report shows eligible visitors, the activation rate, the median and 90th percentile time among activated visitors, mature visitors who did not activate, and immature entries excluded at the cutoff. An elapsed-time table bins activated visitors into fixed intervals clipped to the window. For product or cart start events, two entry categories can be compared. The JSON export holds the fact, histogram and comparison aggregates with the query version and source watermark, and no identifiers or event payloads.
+
+PostgreSQL computes entries in the database and returns only an aggregate distribution by category, maturity and elapsed milliseconds. The browser engine and the API's in-process fallback share the same definitions. Setup test receipts live in their own table and never enter the report. Deleted subjects are removed from the source rows before any calculation. For the fictional storefront in the full seeded window, 62 of 168 eligible visitors purchased within seven days of their first product view (36.9%). The median was 9 minutes and the 90th percentile was 1 day. 120 later entries were immature. [Bottleneck report](ACTIVATION_REPORT.md)
+
 ## Experiment traffic integrity
 
 Open **Experiment traffic**, set the planned share for variant A, and import a CSV containing one experiment and reporting window. Use the header `unit_id,variant` followed by pseudonymous experimental unit IDs and either `A` or `B`. IDs may contain letters, digits, periods, underscores, and hyphens. Files up to 4 MiB are processed in browser memory. The monitor shows aggregate counts and keeps the file out of the collector and browser storage.

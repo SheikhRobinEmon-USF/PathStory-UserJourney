@@ -413,3 +413,114 @@ def test_setup_receipt_permissions_bounds_and_expiry(stack, monkeypatch):
     with session.begin() as db:
         sweep(db, now=clock)
         assert not db.scalars(select(SetupReceipt)).all()
+
+
+ACTIVATION_CASES = json.loads((ROOT / "fixtures" / "activation_cases.json").read_text())
+ACTIVATION_CLOCK = datetime.fromisoformat("2026-11-11T00:05:00Z")
+
+
+def activation_project(client, monkeypatch, admin):
+    """Collect the declared activation fixture into a fresh project through the normal ingest path."""
+    monkeypatch.setattr("app.ingest.utc_now", lambda: ACTIVATION_CLOCK)
+    project = client.post(
+        "/v1/projects", headers=admin, json={"name": "Activation fixture", "allowed_origins": [ORIGIN]}
+    ).json()["id"]
+    # The collector accepts only randomized browser IDs, so each readable fixture visitor gets one.
+    browsers = {item["anonymous_id"]: f"anon-{uuid4()}" for item in ACTIVATION_CASES["events"]}
+    records = [
+        item | {"project_id": project, "anonymous_id": browsers[item["anonymous_id"]]}
+        for item in ACTIVATION_CASES["events"]
+    ]
+    for start in range(0, len(records), 100):
+        results = collect(client, records[start : start + 100]).json()["results"]
+        assert {(item["status"], item["reason"]) for item in results} == {("accepted", None)}
+    return project, records, browsers
+
+
+def test_activation_timing_matches_declared_fixture_in_each_engine(stack, monkeypatch):
+    from app.analytics import ActivationQuery, activation, prepare
+
+    client, session = stack
+    admin, viewer, other = (login(client, role) for role in ("admin", "viewer", "other"))
+    project, records, _ = activation_project(client, monkeypatch, admin)
+    path = f"/v1/projects/{project}/activation/query"
+    body = ACTIVATION_CASES["query"] | {"segments": ACTIVATION_CASES["segments"]}
+    expected = ACTIVATION_CASES["expected"]
+
+    assert client.post(path, json=body).status_code == 401
+    assert client.post(path, headers=other, json=body).status_code == 404
+    response = client.post(path, headers=viewer, json=body)
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert report["overall"] == expected["overall"]
+    assert report["immature"] == expected["immature"]
+    assert report["comparison"] == expected["comparison"]
+    assert report["comparison_status"] == "shown"
+    assert report["fact"]["source_event_count"] == expected["source_event_count"]
+    assert report["fact"]["source_watermark"] == iso(ACTIVATION_CLOCK)
+    assert report["fact"]["query_version"] == "activation-v1"
+    assert "anon-" not in json.dumps(report) and "event_id" not in json.dumps(report)
+
+    # The SQL engine and the in-process reference agree on the same stored rows.
+    with session() as db:
+        stored = prepare(row.record() for row in db.scalars(select(Event).where(Event.project_id == project)))
+    reference = activation(stored, ActivationQuery(**body), 5, project)
+    assert report == reference
+
+    # Repeated deliveries are deduplicated and do not change the report.
+    statuses = {item["status"] for item in collect(client, records[:50]).json()["results"]}
+    assert statuses == {"duplicate"}
+    assert client.post(path, headers=viewer, json=body).json() == report
+
+    # Invalid definitions are rejected before any query runs.
+    for invalid in (
+        body | {"activation_event": body["start_event"]},
+        body | {"hours": 721},
+        body | {"hours": 0},
+        body | {"segments": ["furniture"]},
+        body | {"segments": ["furniture", "furniture"]},
+        body | {"start_event": "app_opened", "activation_event": "signup_completed"},
+        body | {"end": "2027-03-01T00:00:00Z"},
+    ):
+        assert client.post(path, headers=viewer, json=invalid).status_code == 422
+
+
+def test_activation_timing_excludes_deleted_subjects_and_setup_receipts(stack, monkeypatch):
+    client, _ = stack
+    admin = login(client)
+    project, _, browsers = activation_project(client, monkeypatch, admin)
+    path = f"/v1/projects/{project}/activation/query"
+    body = ACTIVATION_CASES["query"] | {"segments": []}
+    setup_query = body | {"start_event": "app_opened", "activation_event": "product_viewed"}
+    before = client.post(path, headers=admin, json=body).json()
+    setup_before = client.post(path, headers=admin, json=setup_query).json()
+    assert setup_before["suppressed"] is True
+
+    # Five receipts would reach the publication threshold if setup events leaked into reports.
+    monkeypatch.setattr("app.main.utc_now", lambda: ACTIVATION_CLOCK)
+    setup = f"/v1/projects/{project}/test-receipts"
+    for minutes in range(1, 6):
+        receipt = event(
+            "app_opened",
+            project_id=project,
+            properties={},
+            occurred_at=iso(ACTIVATION_CLOCK - timedelta(days=5, minutes=minutes)),
+        )
+        response = client.post(setup, headers=admin | {"Origin": ORIGIN}, json={"events": [receipt]})
+        assert response.json()["results"][0]["status"] == "accepted"
+    assert client.post(path, headers=admin, json=body).json() == before
+    assert client.post(path, headers=admin, json=setup_query).json() == setup_before
+
+    deleted = client.post(
+        f"/v1/projects/{project}/privacy/delete", headers=admin, json={"subject": browsers["anon-act-f30"]}
+    ).json()
+    assert deleted["deleted_events"] == 2
+    after = client.post(path, headers=admin, json=body).json()
+    assert after["overall"]["eligible"] == before["overall"]["eligible"] - 1
+    assert after["overall"]["activated"] == before["overall"]["activated"] - 1
+    assert after["fact"]["source_event_count"] == before["fact"]["source_event_count"] - 2
+
+    small = body | {"start": "2026-11-09T00:00:00.000Z"}
+    hidden = client.post(path, headers=admin, json=small).json()
+    assert hidden["suppressed"] is True and hidden["fact"]["source_event_count"] is None
+    assert hidden["overall"]["histogram"] is None

@@ -32,7 +32,7 @@ function recentWindow(days = 7): Window {
   return { start: new Date(now - days * 86400000).toISOString(), end: new Date(now).toISOString() };
 }
 
-function defaultWindow(params: URLSearchParams, project = demoProject.id): Window {
+export function defaultWindow(params: URLSearchParams, project = demoProject.id): Window {
   const start = params.get("start");
   const end = params.get("end");
   if (start && end && Number.isFinite(Date.parse(start)) && Number.isFinite(Date.parse(end)) &&
@@ -68,13 +68,18 @@ function storyParams(query: FunnelQuery, index: number) {
   return params;
 }
 
+function activationParams(query: FunnelQuery) {
+  const [from, to] = [query.steps[0], query.steps.at(-1)!];
+  return new URLSearchParams({ start: query.start, end: query.end, from, to: from === to ? "" : to });
+}
+
 function pathParams(query: FunnelQuery, index: number) {
   return new URLSearchParams({ anchor: query.steps[Math.max(0, index - 1)], start: query.start, end: query.end });
 }
 
 const subscribeToHydration = () => () => {};
 
-function DateRange({ window, update, project = demoProject.id }: { window: Window; update: (window: Window) => void; project?: string }) {
+export function DateRange({ window, update, project = demoProject.id }: { window: Window; update: (window: Window) => void; project?: string }) {
   const ready = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const [choosing, setChoosing] = useState(false);
   const demo = project === demoProject.id;
@@ -303,6 +308,7 @@ function FunnelBuilder({ events, connection, project, refresh, initial, focus }:
       <p>Each {query.entity} is counted once at the furthest level reached. Repeated starts get a new window. A session ends at a gap of 30 minutes or more. Visitor funnels can cross session boundaries.</p></details></>}
     </section>
     {data && <RevenueOpportunity fact={data.fact} counts={data.counts} selected={active} />}
+    <div className="report-actions"><Link className="text-link" href={reportLink(project, "activation", activationParams(query))}><Clock3 size={17} /> Measure time from {eventLabels[query.steps[0]].toLowerCase()} to {eventLabels[query.steps.at(-1)!].toLowerCase()}</Link></div>
   </>;
 }
 

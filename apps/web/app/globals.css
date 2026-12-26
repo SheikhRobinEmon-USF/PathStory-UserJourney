@@ -441,3 +441,17 @@ tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
 .integrity-track { height: 12px; border-radius: 9px; background: #a8d7c3; overflow: hidden; }
 .integrity-track span { display: block; width: var(--share-a); height: 100%; background: var(--teal); }
 .integrity-bar > span { font-size: .875rem; color: var(--muted); }
+
+.activation-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.editor-note { padding: 0 18px 16px; font-size: .86rem; }
+.activation-reading { padding: 0 18px; margin: 4px 0 14px; max-width: 75ch; }
+.activation-metrics { padding: 0 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.activation-metrics + .table-scroll, .activation-metrics + .notice { margin: 16px 18px 18px; }
+.duration-table td.duration-cell { width: 38%; min-width: 90px; }
+.duration-bar { display: block; height: 10px; min-width: 2px; border-radius: 6px; background: var(--teal); }
+@media (max-width: 960px) {
+  .activation-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 730px) {
+  .activation-fields, .activation-metrics { grid-template-columns: 1fr; }
+}

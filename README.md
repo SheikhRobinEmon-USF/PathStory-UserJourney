@@ -1,6 +1,6 @@
 # PathStory
 
-PathStory is a consent-aware analytics workspace for your own websites and apps. Create a project, configure collection, verify events and analyze usage with funnels, paths, retention, and source-linked evidence.
+PathStory is a consent-aware analytics workspace for your own websites and apps. Create a project, configure collection, verify events and analyze usage with funnels, paths, retention, activation timing, and source-linked evidence.
 
 [Open the analytics workspace](https://sheikhrobinemon-usf.github.io/PathStory-UserJourney/)
 
