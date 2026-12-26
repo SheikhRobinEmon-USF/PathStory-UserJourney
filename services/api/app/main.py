@@ -3,7 +3,7 @@
 import base64
 import json
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -273,6 +273,8 @@ def create_app(settings: Settings):
                     stamp = datetime.fromisoformat(cursor_time)
                     if stamp.tzinfo is None:
                         raise ValueError
+                    # Stored receipt times are UTC; SQLite compares them without an offset.
+                    stamp = stamp.astimezone(UTC)
                     UUID(event_id)
                 except (TypeError, ValueError, OverflowError) as exc:
                     raise HTTPException(422, "Invalid cursor") from exc
@@ -298,7 +300,11 @@ def create_app(settings: Settings):
             return {
                 "events": [row.record() for row in rows[:limit]],
                 "next_cursor": base64.urlsafe_b64encode(
-                    json.dumps([last.received_at.isoformat(), last.event_id]).encode()
+                    # SQLite returns naive UTC values. Keep microseconds so pages neither skip nor repeat rows.
+                    json.dumps([
+                        last.received_at.replace(tzinfo=last.received_at.tzinfo or UTC).astimezone(UTC).isoformat(),
+                        last.event_id,
+                    ]).encode()
                 ).decode()
                 if last
                 else None,

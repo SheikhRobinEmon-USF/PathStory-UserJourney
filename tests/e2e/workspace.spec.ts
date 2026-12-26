@@ -6,7 +6,13 @@ const prefix = "/projects/demo-store";
 async function navigate(page: Page, label: string) {
   const nav = page.getByRole("navigation", { name: "Workspace navigation" });
   if (!await nav.isVisible()) await page.getByRole("button", { name: "Open navigation" }).click();
-  await nav.getByRole("link", { name: label, exact: true }).click();
+  const link = nav.getByRole("link", { name: label, exact: true });
+  const target = new URL(await link.getAttribute("href") ?? "", page.url());
+  await link.click();
+  // Wait for the client navigation to finish so later checks cannot pass against the previous page.
+  await expect(page).toHaveURL((url) => url.pathname === target.pathname && url.search === target.search);
+  // The mobile menu closes after navigation, so match the current link even while it is hidden.
+  await expect(page.locator('nav[aria-label="Workspace navigation"] a[aria-current="page"]')).toHaveText(label);
 }
 
 test("analyst follows a drop-off into a path and exports a sourced story", async ({ page }, testInfo) => {

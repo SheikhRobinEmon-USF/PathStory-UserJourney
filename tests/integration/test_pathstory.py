@@ -524,3 +524,23 @@ def test_activation_timing_excludes_deleted_subjects_and_setup_receipts(stack, m
     hidden = client.post(path, headers=admin, json=small).json()
     assert hidden["suppressed"] is True and hidden["fact"]["source_event_count"] is None
     assert hidden["overall"]["histogram"] is None
+
+
+def test_event_pages_cover_every_event_once(stack):
+    client, session = stack
+    analyst = login(client, "analyst")
+    seen, cursor, pages = [], None, 0
+    while True:
+        params = {"limit": 100} | ({"cursor": cursor} if cursor else {})
+        response = client.get(PREFIX + "/events", params=params, headers=analyst)
+        assert response.status_code == 200, response.text
+        page = response.json()
+        seen += [item["event_id"] for item in page["events"]]
+        pages += 1
+        cursor = page["next_cursor"]
+        if not cursor:
+            break
+    with session() as db:
+        stored = db.scalars(select(Event.event_id).where(Event.project_id == "demo-store")).all()
+    assert pages > 1
+    assert len(seen) == len(set(seen)) == len(stored)
