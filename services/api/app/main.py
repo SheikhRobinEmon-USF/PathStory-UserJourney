@@ -13,7 +13,16 @@ from sqlalchemy import and_, func, or_, select, text
 from starlette.concurrency import run_in_threadpool
 
 from . import analytics
-from .analytics import DEMO_END, DEMO_START, ActivationQuery, FunnelQuery, PathQuery, RetentionQuery, Window
+from .analytics import (
+    DEMO_END,
+    DEMO_START,
+    ActivationQuery,
+    FunnelQuery,
+    PathQuery,
+    ReleaseQuery,
+    RetentionQuery,
+    Window,
+)
 from .auth import Login, authorize, issue
 from .db import (
     TEST_RECEIPT_TTL,
@@ -342,6 +351,18 @@ def create_app(settings: Settings):
                 return postgres_activation(db, project, body)
             # The first known start can precede the window, so the reference reads all history before the cutoff.
             return analytics.activation(report_events(db, project, body), body, project.minimum_cohort, project.id)
+
+    @app.post(prefix + "/releases/compare")
+    def release(request: Request, project_id: str, body: ReleaseQuery):
+        with session() as db:
+            project = project_for(db, request, project_id)
+
+            def run(window):
+                if engine.dialect.name == "postgresql":
+                    return postgres_activation(db, project, window)
+                return analytics.activation(report_events(db, project, window), window, project.minimum_cohort, project.id)
+
+            return analytics.release_comparison(run, body, utc_now(), project.minimum_cohort, project.id)
 
     @app.post(prefix + "/paths/query")
     def path(request: Request, project_id: str, body: PathQuery):

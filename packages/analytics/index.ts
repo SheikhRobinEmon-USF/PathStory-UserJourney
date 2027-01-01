@@ -402,3 +402,92 @@ export function storyText(fact: Fact) {
   if (fact.eligible === null) return "This cohort is too small to publish a conversion observation.";
   return `${fact.completed} of ${fact.eligible} eligible ${fact.query.entity}s completed all ${fact.query.steps.length} steps within ${fact.query.minutes} minutes (${formatRate(fact.conversion_rate)}).`;
 }
+
+export type ReleaseQuery = { release: string; deployed_at: string; days: number; start_event: EventName; activation_event: EventName; hours: number };
+export type ReleaseWindow = ActivationSummary & { start: string; end: string; suppressed: boolean; immature: number | null; source_event_count: number | null };
+export type ReleaseStatus = "compared" | "insufficient" | "collecting";
+export type ReleaseReport = {
+  status: ReleaseStatus; difference: number | null; pre: ReleaseWindow | null; post: ReleaseWindow | null;
+  fact: {
+    id: string; project_id: string; query: ReleaseQuery; query_version: "release-v1"; status: ReleaseStatus; difference: number | null;
+    source_watermark: string | null; source_event_count: number | null; caveats: string[];
+  };
+};
+
+export const releaseQueryVersion = "release-v1";
+export const maxReleaseDays = 45;
+export const releasePattern = /^[A-Za-z0-9._-]{1,64}$/;
+
+export function releaseProblem(query: ReleaseQuery) {
+  if (!releasePattern.test(query.release)) return "Use 1 to 64 letters, digits, periods, underscores or hyphens for the release.";
+  if (!Number.isFinite(Date.parse(query.deployed_at))) return "Enter a valid deployment time.";
+  if (query.start_event === query.activation_event) return "Choose different start and activation events.";
+  if (query.hours >= query.days * 24) return "The completion window must be shorter than each comparison window.";
+  return null;
+}
+
+/** Equal-length windows before and after the deployment. The deployment instant belongs to the later window. */
+export function releaseWindows(query: ReleaseQuery): [ActivationQuery, ActivationQuery] {
+  const deployed = Date.parse(query.deployed_at);
+  const span = query.days * dayMs;
+  const base = { start_event: query.start_event, activation_event: query.activation_event, hours: query.hours, segments: [] };
+  const iso = (ms: number) => new Date(ms).toISOString();
+  return [
+    { ...base, start: iso(deployed - span), end: iso(deployed) },
+    { ...base, start: iso(deployed), end: iso(deployed + span) },
+  ];
+}
+
+function releaseWindow(report: ActivationReport, window: ActivationQuery): ReleaseWindow {
+  const { histogram: _histogram, ...summary } = report.overall;
+  void _histogram;
+  return { start: window.start, end: window.end, suppressed: report.suppressed, ...summary, immature: report.immature, source_event_count: report.fact.source_event_count };
+}
+
+/** Combine the two activation reports. Shared by the browser engine and the collector API. */
+export function releaseResult(query: ReleaseQuery, pre: ActivationReport | null, post: ActivationReport | null, minimum = minimumCohort, projectId = "demo-store"): ReleaseReport {
+  const [before, after] = releaseWindows(query);
+  const status: ReleaseStatus = !pre || !post ? "collecting" : pre.suppressed || post.suppressed ? "insufficient" : "compared";
+  const difference = status === "compared" ? post!.overall.activation_rate! - pre!.overall.activation_rate! : null;
+  const watermarks = [pre?.fact.source_watermark, post?.fact.source_watermark].filter((value): value is string => !!value);
+  const deployed = new Date(Date.parse(query.deployed_at)).toISOString();
+  const canonical = ["release", projectId, query.release, deployed, query.days, query.start_event, query.activation_event, query.hours].join("|");
+  let checksum = 2166136261;
+  for (const char of canonical) checksum = Math.imul(checksum ^ char.charCodeAt(0), 16777619);
+  return {
+    status, difference, pre: pre && releaseWindow(pre, before), post: post && releaseWindow(post, after),
+    fact: {
+      id: `release-${(checksum >>> 0).toString(16).padStart(8, "0")}`, project_id: projectId, query: { ...query, deployed_at: deployed },
+      query_version: releaseQueryVersion, status, difference,
+      source_watermark: status === "compared" ? watermarks.sort().at(-1) ?? null : null,
+      source_event_count: status === "compared" ? pre!.fact.source_event_count! + post!.fact.source_event_count! : null,
+      caveats: [
+        `Each window is ${query.days} days. A visitor enters the window containing their first known ${eventLabels[query.start_event].toLowerCase()} event, so a visitor counted before the release is never counted after it.`,
+        `Entries need ${query.hours} hours of follow-up inside their own window; later entries are excluded as still in window.`,
+        "The difference is descriptive. Seasonality, traffic mix and other changes can move the metric, so it does not show that the release caused the change.",
+        ...(status === "collecting" ? ["The post-release window has not ended at the report cutoff."] : []),
+        ...(status === "insufficient" ? [`A window with fewer than ${minimum} eligible visitors is hidden.`] : []),
+      ],
+    },
+  };
+}
+
+/** Compare the windows using events received up to the cutoff. */
+export function releaseComparison(events: ReceivedEvent[], query: ReleaseQuery, cutoff: number, minimum = minimumCohort, projectId = "demo-store") {
+  const [before, after] = releaseWindows(query);
+  const pre = Date.parse(before.end) <= cutoff ? activation(events, before, minimum, projectId) : null;
+  const post = pre && Date.parse(after.end) <= cutoff ? activation(events, after, minimum, projectId) : null;
+  return releaseResult(query, pre, post, minimum, projectId);
+}
+
+export function releaseText(report: ReleaseReport) {
+  const { query } = report.fact;
+  const metric = `${eventLabels[query.activation_event].toLowerCase()} within ${query.hours} hours of their first ${eventLabels[query.start_event].toLowerCase()}`;
+  if (report.status === "collecting") return `Release ${query.release} is still collecting data: its ${query.days}-day post-release window has not ended.`;
+  if (report.status === "insufficient") return `Too few eligible visitors to compare ${metric} around release ${query.release}.`;
+  const points = report.difference! * 100;
+  const change = Math.abs(points) < 0.05 ? "no change" : `${points > 0 ? "up" : "down"} ${Math.abs(points).toFixed(1)} percentage points`;
+  return `In the ${query.days} days after release ${query.release}, ${formatRate(report.post!.activation_rate)} of ${number(report.post!.eligible!)} visitors reached ${metric}, against ${formatRate(report.pre!.activation_rate)} of ${number(report.pre!.eligible!)} in the ${query.days} days before (${change}).`;
+}
+
+const number = (value: number) => new Intl.NumberFormat("en-US").format(value);

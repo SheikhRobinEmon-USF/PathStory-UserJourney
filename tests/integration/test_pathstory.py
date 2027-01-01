@@ -544,3 +544,109 @@ def test_event_pages_cover_every_event_once(stack):
         stored = db.scalars(select(Event.event_id).where(Event.project_id == "demo-store")).all()
     assert pages > 1
     assert len(seen) == len(set(seen)) == len(stored)
+
+
+RELEASE_CASES = json.loads((ROOT / "fixtures" / "release_cases.json").read_text())
+RELEASE_CLOCK = datetime.fromisoformat(RELEASE_CASES["clock"])
+
+
+def release_project(client, monkeypatch, admin):
+    """Collect the declared release fixture into a fresh project through the normal ingest path."""
+    monkeypatch.setattr("app.ingest.utc_now", lambda: RELEASE_CLOCK)
+    project = client.post(
+        "/v1/projects", headers=admin, json={"name": "Release fixture", "allowed_origins": [ORIGIN]}
+    ).json()["id"]
+    browsers = {item["anonymous_id"]: f"anon-{uuid4()}" for item in RELEASE_CASES["events"]}
+    records = [
+        item | {"project_id": project, "anonymous_id": browsers[item["anonymous_id"]]}
+        for item in RELEASE_CASES["events"]
+    ]
+    for start in range(0, len(records), 100):
+        results = collect(client, records[start : start + 100]).json()["results"]
+        assert {(item["status"], item["reason"]) for item in results} == {("accepted", None)}
+    return project, browsers
+
+
+def test_release_comparison_matches_declared_fixture_in_each_engine(stack, monkeypatch):
+    from app.analytics import ReleaseQuery, activation, prepare, release_comparison
+
+    client, session = stack
+    admin, viewer, other = (login(client, role) for role in ("admin", "viewer", "other"))
+    project, _ = release_project(client, monkeypatch, admin)
+    path = f"/v1/projects/{project}/releases/compare"
+    first = RELEASE_CASES["cases"][0]["query"]
+    assert client.post(path, json=first).status_code == 401
+    assert client.post(path, headers=other, json=first).status_code == 404
+
+    with session() as db:
+        stored = prepare(row.record() for row in db.scalars(select(Event).where(Event.project_id == project)))
+    for case in RELEASE_CASES["cases"]:
+        cutoff = datetime.fromisoformat(case["cutoff"])
+        monkeypatch.setattr("app.main.utc_now", lambda cutoff=cutoff: cutoff)
+        response = client.post(path, headers=viewer, json=case["query"])
+        assert response.status_code == 200, response.text
+        report = response.json()
+        expected = case["expected"]
+        assert report["status"] == expected["status"], case["name"]
+        assert report["difference"] == expected["difference"], case["name"]
+        assert report["pre"] == expected["pre"], case["name"]
+        assert report["post"] == expected["post"], case["name"]
+        assert report["fact"]["query_version"] == "release-v1"
+        if expected["status"] == "compared":
+            assert report["fact"]["source_watermark"] == iso(RELEASE_CLOCK)
+        assert "anon-" not in json.dumps(report) and "event_id" not in json.dumps(report)
+
+        # The SQL engine and the in-process reference agree on the same stored rows.
+        reference = release_comparison(
+            lambda window: activation(stored, window, 5, project), ReleaseQuery(**case["query"]), cutoff, 5, project
+        )
+        assert report == reference, case["name"]
+
+    base = RELEASE_CASES["cases"][0]["query"]
+    for invalid in (
+        base | {"release": "has space"},
+        base | {"release": ""},
+        base | {"activation_event": base["start_event"]},
+        base | {"days": 0},
+        base | {"days": 46},
+        base | {"hours": 72},
+        base | {"deployed_at": "2026-12-04T00:00:00"},
+        base | {"extra": True},
+    ):
+        assert client.post(path, headers=viewer, json=invalid).status_code == 422
+
+
+def test_release_comparison_excludes_deleted_subjects_and_setup_receipts(stack, monkeypatch):
+    client, _ = stack
+    admin = login(client)
+    project, browsers = release_project(client, monkeypatch, admin)
+    path = f"/v1/projects/{project}/releases/compare"
+    monkeypatch.setattr("app.main.utc_now", lambda: RELEASE_CLOCK)
+    body = RELEASE_CASES["cases"][0]["query"]
+    setup_query = body | {"start_event": "app_opened", "activation_event": "product_viewed"}
+    before = client.post(path, headers=admin, json=body).json()
+    assert before["status"] == "compared"
+    assert client.post(path, headers=admin, json=setup_query).json()["status"] == "insufficient"
+
+    # Setup receipts on both sides of the release would reach the threshold if they leaked into reports.
+    setup = f"/v1/projects/{project}/test-receipts"
+    for hours in (-30, -20, -10, -5, 5, 10, 20, 30, 40, 50):
+        occurred = datetime.fromisoformat(body["deployed_at"]) + timedelta(hours=hours)
+        receipt = event("app_opened", project_id=project, properties={}, occurred_at=iso(occurred))
+        monkeypatch.setattr("app.main.utc_now", lambda occurred=occurred: occurred + timedelta(seconds=1))
+        response = client.post(setup, headers=admin | {"Origin": ORIGIN}, json={"events": [receipt]})
+        assert response.json()["results"][0]["status"] == "accepted", response.text
+    monkeypatch.setattr("app.main.utc_now", lambda: RELEASE_CLOCK)
+    assert client.post(path, headers=admin, json=body).json() == before
+    assert client.post(path, headers=admin, json=setup_query).json()["status"] == "insufficient"
+
+    # The visitor at the release instant is a post-release entry that purchased 30 minutes later.
+    deleted = client.post(
+        f"/v1/projects/{project}/privacy/delete", headers=admin, json={"subject": browsers["anon-rel-at-release"]}
+    ).json()
+    assert deleted["deleted_events"] == 2
+    after = client.post(path, headers=admin, json=body).json()
+    assert after["pre"] == before["pre"]
+    assert after["post"]["eligible"] == before["post"]["eligible"] - 1
+    assert after["post"]["activated"] == before["post"]["activated"] - 1
+    assert after["fact"]["source_event_count"] == before["fact"]["source_event_count"] - 2

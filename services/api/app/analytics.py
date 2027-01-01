@@ -465,3 +465,118 @@ def activation(events, query, minimum, project_id):
         minimum,
         project_id,
     )
+
+
+class ReleaseQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    release: str = Field(pattern=r"^[A-Za-z0-9._-]{1,64}$")
+    deployed_at: AwareDatetime
+    days: int = Field(ge=1, le=45, strict=True)
+    start_event: Name
+    activation_event: Name
+    hours: int = Field(ge=1, le=720, strict=True)
+
+    @model_validator(mode="after")
+    def valid_definition(self):
+        if self.start_event == self.activation_event:
+            raise ValueError("Choose different start and activation events")
+        if self.hours >= self.days * 24:
+            raise ValueError("The completion window must be shorter than each comparison window")
+        return self
+
+    def record(self):
+        return self.model_dump(mode="json") | {"deployed_at": iso(self.deployed_at)}
+
+
+def release_windows(query):
+    """Equal-length windows before and after the deployment. The deployment instant belongs to the later window."""
+    span = timedelta(days=query.days)
+    base = {"start_event": query.start_event, "activation_event": query.activation_event, "hours": query.hours}
+    return (
+        ActivationQuery(start=query.deployed_at - span, end=query.deployed_at, **base),
+        ActivationQuery(start=query.deployed_at, end=query.deployed_at + span, **base),
+    )
+
+
+def release_window(report, window):
+    summary = {key: value for key, value in report["overall"].items() if key != "histogram"}
+    return {
+        "start": iso(window.start),
+        "end": iso(window.end),
+        "suppressed": report["suppressed"],
+        **summary,
+        "immature": report["immature"],
+        "source_event_count": report["fact"]["source_event_count"],
+    }
+
+
+def release_result(query, pre, post, minimum, project_id):
+    """Combine two activation reports. Mirrors releaseResult in packages/analytics."""
+    before, after = release_windows(query)
+    if pre is None or post is None:
+        status = "collecting"
+    elif pre["suppressed"] or post["suppressed"]:
+        status = "insufficient"
+    else:
+        status = "compared"
+    compared = status == "compared"
+    difference = post["overall"]["activation_rate"] - pre["overall"]["activation_rate"] if compared else None
+    watermarks = [r["fact"]["source_watermark"] for r in (pre, post) if r and r["fact"]["source_watermark"]]
+    canonical = "|".join(
+        [
+            "release",
+            project_id,
+            query.release,
+            iso(query.deployed_at),
+            str(query.days),
+            query.start_event,
+            query.activation_event,
+            str(query.hours),
+        ]
+    )
+    checksum = 2166136261
+    for char in canonical:
+        checksum = ((checksum ^ ord(char)) * 16777619) & 0xFFFFFFFF
+    return {
+        "status": status,
+        "difference": difference,
+        "pre": release_window(pre, before) if pre else None,
+        "post": release_window(post, after) if post else None,
+        "fact": {
+            "id": f"release-{checksum:08x}",
+            "project_id": project_id,
+            "query": query.record(),
+            "query_version": "release-v1",
+            "status": status,
+            "difference": difference,
+            "source_watermark": max(watermarks) if compared and watermarks else None,
+            "source_event_count": (
+                pre["fact"]["source_event_count"] + post["fact"]["source_event_count"] if compared else None
+            ),
+            "caveats": [
+                (
+                    f"Each window is {query.days} days. A visitor enters the window containing their first known "
+                    f"{LABELS[query.start_event]} event, so a visitor counted before the release is never counted "
+                    "after it."
+                ),
+                (
+                    f"Entries need {query.hours} hours of follow-up inside their own window; later entries are "
+                    "excluded as still in window."
+                ),
+                (
+                    "The difference is descriptive. Seasonality, traffic mix and other changes can move the metric, "
+                    "so it does not show that the release caused the change."
+                ),
+            ]
+            + (["The post-release window has not ended at the report cutoff."] if status == "collecting" else [])
+            + ([f"A window with fewer than {minimum} eligible visitors is hidden."] if status == "insufficient" else []),
+        },
+    }
+
+
+def release_comparison(run, query, cutoff, minimum, project_id):
+    """Run `run(activation_query)` for each window that has ended by the cutoff and combine the results."""
+    before, after = release_windows(query)
+    pre = run(before) if before.end <= cutoff else None
+    post = run(after) if pre is not None and after.end <= cutoff else None
+    return release_result(query, pre, post, minimum, project_id)

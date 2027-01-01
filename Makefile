@@ -17,6 +17,7 @@ seed:
 	python3 scripts/generate_events.py
 	python3 scripts/generate_contract.py
 	python3 scripts/generate_activation_cases.py
+	python3 scripts/generate_release_cases.py
 
 test:
 	pnpm test
