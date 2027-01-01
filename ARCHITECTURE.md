@@ -9,7 +9,7 @@ flowchart LR
     Contract --> Ledger[(PostgreSQL event ledger)]
     Ledger --> SQL[SQL funnel calculation]
     Ledger --> Reports[Event-time paths and retention]
-    SQL --> Facts[Verified facts and story snapshots]
+    SQL --> Facts[Fact snapshots]
     Facts --> Web[Next.js dashboard]
     Reports --> Web
     Erase[Deletion and retention] --> Ledger
@@ -17,6 +17,18 @@ flowchart LR
     Fixture[Fictional bundled fixture] --> Static[Browser-only report engine]
     Static --> Web
 ```
+
+## Stack
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Dashboard | Next.js 16 static export, React 19, Tailwind CSS 4, Lucide icons | The demo can be hosted as static files with no server. Charts are inline SVG with a table alternative. |
+| SDK | Plain TypeScript ESM, no dependencies | Small enough to audit; types come from the tracking plan. |
+| Event contract | JSON Schema generated from one set of property rules | The SDK guards and the Python collector validate against the same definition. |
+| Collector and reports | FastAPI, Pydantic, SQLAlchemy 2, Alembic | Typed request validation and versioned migrations. |
+| Storage | PostgreSQL 17 | Transactions make deletion atomic; funnels and activation run in SQL. |
+
+Report text is generated from templates filled with computed counts. No data is sent to an LLM or any external service.
 
 ## Data boundaries
 
@@ -42,4 +54,4 @@ The browser and API each compute reports from event rows. PostgreSQL calculates 
 | Retention | Unique IDs whose first known entry event falls in the chosen window. Return counts use the specified event on subsequent UTC days or Monday-start weeks. Each cell uses the original cohort size and a complete observation interval. |
 | Activation timing | Each anonymous visitor enters once, on its first known start event, which must fall in the report window. An entry needs a complete follow-up window before the cutoff; open entries are counted as immature and excluded. Activation is the first activation event ordered after the entry (event time truncated to milliseconds, then event ID), with an inclusive deadline. The median and 90th percentile use the nearest rank among activated visitors. Timing is withheld below five activated visitors. A two-category comparison partitions entries by the entry event's category and is withheld unless both categories and the remaining entries are empty or meet the threshold. |
 
-All report windows are half-open in UTC. Static seeded reports and PostgreSQL use matching definitions and fixtures. Five eligible entities is the default group threshold. The threshold limits small-group drilldowns and does not establish anonymity. Narrative templates describe measured sequences and give analysts space to record evidence-based follow-up.
+All report windows are half-open in UTC. Static seeded reports and PostgreSQL use matching definitions and fixtures. Five eligible entities is the default group threshold. The threshold limits small-group drilldowns and does not establish anonymity.

@@ -29,7 +29,7 @@ const pageHints: Partial<Record<View, string>> = {
   funnels: "Build an ordered conversion report",
   paths: "Trace transitions around a chosen event",
   retention: "How often visitors return",
-  activation: "Time to first value and activation rate",
+  activation: "Activation rate and time to activate",
   people: "Consented fictional timelines",
   experiments: "Check A/B assignment and exposure",
   stories: "Pinned analysis and fact exports",
@@ -94,7 +94,7 @@ function WorkspaceContent({ view, projectId }: { view: View; projectId: string }
         <div className="nav-group"><h2>Developer</h2>{developer.map(({ key, label, icon: Icon }) => <Link key={key} href={href(key)}
           aria-current={view === key ? "page" : undefined} onClick={() => setMobile(false)}><Icon size={17} strokeWidth={1.8} /> {label}</Link>)}</div>
       </nav>
-      <div className="sidebar-footer"><span className="footer-icon"><ShieldCheck size={17} /></span><div><strong>Privacy first</strong><small>{connection ? "Consent-gated collection" : "Synthetic data only"}</small></div></div>
+      <div className="sidebar-footer"><span className="footer-icon"><ShieldCheck size={17} /></span><div><strong>{connection ? "Connected collector" : "Demo data"}</strong><small>{connection ? "Events require visitor consent" : "Fictional store, kept in this browser"}</small></div></div>
     </aside>
     <div className="workspace-body">
       <header className="topbar">

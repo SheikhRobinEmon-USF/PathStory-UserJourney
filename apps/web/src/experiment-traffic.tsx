@@ -49,7 +49,7 @@ export function ExperimentTraffic() {
   }
 
   return <>
-    <Heading title="Experiment Traffic Integrity Monitor" description="Check whether observed A/B assignments match the planned split before interpreting experiment results." />
+    <Heading title="Experiment traffic" description="Check that A/B assignments match the planned split before reading the results." />
     <section className="surface" aria-label="Experiment inputs">
       <div className="section-bar"><div><h2>Experiment inputs</h2><p>Use one experiment and a single reporting window.</p></div></div>
       <div className="editor-body integrity-inputs">
@@ -71,7 +71,7 @@ export function ExperimentTraffic() {
       </div>
     </section>
     <section className="surface" aria-labelledby="integrity-results">
-      <div className="section-bar"><div><h2 id="integrity-results">Allocation integrity</h2>{imported && <p>{imported.label}</p>}</div></div>
+      <div className="section-bar"><div><h2 id="integrity-results">Sample ratio check</h2>{imported && <p>{imported.label}</p>}</div></div>
       <div className="editor-body integrity-inputs" aria-live="polite">
         {result && imported ? <>
           {result.status === "mismatch" && <Notice type="error">Sample ratio mismatch. Investigate traffic imbalance before interpreting results.</Notice>}
@@ -90,7 +90,7 @@ export function ExperimentTraffic() {
                 <td>{decimal.format(result.expected[variant])}</td></tr>)}</tbody>
           </table></div>
           {result.chiSquared !== null && <p>χ² = {decimal.format(result.chiSquared)} · Critical value {sampleRatioThreshold.toFixed(3)}</p>}
-        </> : <p>Import assignments or load a synthetic example, then set the expected A/B allocation.</p>}
+        </> : <p>Import an assignment CSV or load one of the examples above.</p>}
       </div>
       <div className="panel-foot"><p>Pearson’s chi-square goodness-of-fit test uses a 1% significance threshold, one degree of freedom, and at least {minimumExpected} expected assignments per variant. Use independent experimental units and a split chosen before reviewing results.</p></div>
     </section>

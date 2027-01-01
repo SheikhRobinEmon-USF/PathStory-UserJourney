@@ -4,7 +4,7 @@ export type View = ReportView | "sdk" | "sample-store" | "projects";
 
 export const titles: Record<View, string> = {
   overview: "Journey overview", events: "Event debugger", funnels: "Funnels", paths: "Journey paths",
-  retention: "Retention", activation: "Activation timing", experiments: "Experiment traffic", people: "People", stories: "Evidence stories", settings: "Privacy & settings",
+  retention: "Retention", activation: "Activation timing", experiments: "Experiment traffic", people: "People", stories: "Stories", settings: "Privacy & settings",
   sdk: "SDK quickstart", "sample-store": "Sample store", projects: "Projects",
 };
 

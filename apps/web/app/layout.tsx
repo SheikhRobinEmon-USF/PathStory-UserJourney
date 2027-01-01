@@ -5,8 +5,8 @@ import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PathStory · Journey Analytics",
-  description: "Trace consented events through product journeys and evidence-backed reports.",
+  title: "PathStory",
+  description: "Consent-based product analytics: funnels, paths, retention and activation timing for your own sites.",
   icons: { icon: `${process.env.PATHSTORY_BASE_PATH ?? ""}/pathstory.svg` },
 };
 

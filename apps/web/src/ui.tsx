@@ -122,3 +122,8 @@ export function download(name: string, data: unknown) {
 export function exportFact(fact: Fact) {
   download(`pathstory-${fact.id}.json`, { fact, observation: storyText(fact) });
 }
+
+export function Metric({ label, value, detail }: { label: string; value: string; detail: string }) {
+  return <article className="surface metric"><h3 className="metric-title">{label}</h3>
+    <div className="metric-value">{value}</div><p>{detail}</p></article>;
+}

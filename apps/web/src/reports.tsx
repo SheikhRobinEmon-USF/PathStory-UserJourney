@@ -1,9 +1,9 @@
 "use client";
 
-import { BookOpen, CalendarDays, ChartNoAxesColumnIncreasing, CheckCircle2, Clock3, Download, FileText, GitBranch, Layers3, ListFilter, Plus, Route, Share2, UsersRound, X } from "lucide-react";
+import { BookOpen, CalendarDays, Clock3, Download, FileText, GitBranch, ListFilter, Plus, Route, Share2, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
   activationSteps, dayMs, defaultSteps, demoWindow, eventLabels, eventNames, formatRate, funnel, overview, paths, retention, storyText,
   type Entity, type EventName, type FunnelQuery, type PathQuery, type ReceivedEvent, type RetentionQuery,
@@ -14,7 +14,7 @@ import { ActivityChart } from "./activity-chart";
 import { pinDemo } from "./demo";
 import { RevenueOpportunity } from "./revenue-opportunity";
 import { demoProject, reportLink, sdkLink, subscribeToLocation } from "./navigation";
-import { date, Empty, Evidence, exportFact, Heading, icons, JourneyMap, largestLossStep, Notice, number, Pending, Progress, rangeLabel } from "./ui";
+import { date, Empty, Evidence, exportFact, Heading, icons, JourneyMap, largestLossStep, Metric, Notice, number, Pending, Progress, rangeLabel } from "./ui";
 import { ShareReport, WorkspaceDialog } from "./workspace-dialog";
 
 export type ReportProps = { project: string; events: ReceivedEvent[]; connection: Connection | null; refresh: number };
@@ -24,7 +24,7 @@ const descriptions = {
   funnels: "Define a sequence and measure how many eligible journeys finish it.",
   paths: "Explore the event sequences before and after a selected moment.",
   retention: "Measure when anonymous visitors return after their first qualifying event.",
-  stories: "Turn verified funnel counts into a report you can save and share.",
+  stories: "Save a funnel result with a note, reopen its query, or export it.",
 };
 
 function recentWindow(days = 7): Window {
@@ -173,7 +173,7 @@ function OverviewReport({ events, connection, project, refresh, params }: Report
   }
 
   return <>
-    <Heading title="Journey overview" description="Follow conversion from the first event to the evidence behind each drop-off.">
+    <Heading title="Journey overview" description="Checkout conversion for the selected dates, starting at the step that loses the most sessions.">
       <div className="button-row overview-actions">
         <DateRange window={query} project={project} update={(window) => setQuery({ ...query, ...window })} />
         <button className="button quiet" type="button" aria-haspopup="dialog" onClick={share}><Share2 size={16} /> Share report</button>
@@ -209,10 +209,10 @@ function OverviewReport({ events, connection, project, refresh, params }: Report
       </div>
       <Pending report={health} />
       {summary && <div className="metric-grid">
-        <Metric icon={<UsersRound size={18} />} label="Anonymous visitors" value={number(summary.visitors)} detail="Distinct browser IDs" />
-        <Metric icon={<Layers3 size={18} />} label="Sessions" value={number(summary.sessions)} detail="30-minute inactivity gap" />
-        <Metric icon={<ChartNoAxesColumnIncreasing size={18} />} label="Accepted events" value={number(summary.events)} detail="Validated and deduplicated" />
-        <Metric icon={<CheckCircle2 size={18} />} label="Completed sessions" value={number(fact?.completed ?? null)} detail={sample ? "Reached the final checkout step" : "Reached the final signup step"} />
+        <Metric label="Anonymous visitors" value={number(summary.visitors)} detail="Distinct browser IDs" />
+        <Metric label="Sessions" value={number(summary.sessions)} detail="30-minute inactivity gap" />
+        <Metric label="Accepted events" value={number(summary.events)} detail="Validated and deduplicated" />
+        <Metric label="Completed sessions" value={number(fact?.completed ?? null)} detail={sample ? "Reached the final checkout step" : "Reached the final signup step"} />
       </div>}
     </section>
     {compare && <Comparison events={events} connection={connection} project={project} refresh={refresh} window={dataWindow} current={summary} />}
@@ -249,10 +249,6 @@ function Comparison({ events, connection, project, refresh, window, current }: R
   </section>;
 }
 
-function Metric({ icon, label, value, detail }: { icon: ReactNode; label: string; value: string; detail: string }) {
-  return <article className="surface metric"><div className="metric-title"><h3>{label}</h3><span>{icon}</span></div>
-    <div className="metric-value">{value}</div><p>{detail}</p></article>;
-}
 
 function EventSelect({ value, change, options = eventNames, label }: { value: EventName; change: (value: EventName) => void; options?: EventName[]; label?: string }) {
   return <select aria-label={label} value={value} onChange={(event) => change(event.target.value as EventName)}>
@@ -428,7 +424,7 @@ function StoryEditor({ events, connection, project, refresh, stories, changed, q
     }
   }
   return <>
-    <Heading title="Evidence stories" description={descriptions.stories} />
+    <Heading title="Stories" description={descriptions.stories} />
     <section className="surface"><div className="section-bar"><div><h2>Funnel observation</h2><p>{rangeLabel(query)} <span className="separator">·</span> UTC</p></div><FileText size={20} className="muted" /></div>
       <Pending report={report} />
       {fact && <div className="story-grid"><article className="story-observation"><h3>{storyText(fact)}</h3>
@@ -436,16 +432,15 @@ function StoryEditor({ events, connection, project, refresh, stories, changed, q
         {steps && fact.eligible && <div className="story-bars">{query.steps.map((step, index) => { const Icon = icons[step];
           return <div key={`${step}-${index}`}><span><Icon size={15} />{eventLabels[step]}</span><Progress value={(steps[index] ?? 0) / fact.eligible!} /><b>{number(steps[index])}</b></div>;
         })}</div>}
-        <h4>Alternative explanation</h4><p>A session may end or the next event may be missing from the tracking plan. The sequence gives no evidence of a visitor’s intent.</p>
-        <h4>Next experiment</h4><p>Verify the expected event sequence on a controlled session and compare the logs with the tracking plan.</p>
+        <p className="muted">Event order shows what happened, not why. A missing step can also mean the event was not instrumented on that page.</p>
         <Link className="text-link" href={reportLink(project, "funnels", queryParams(query))}><GitBranch size={17} /> Reopen source query</Link>
-      </article><aside className="story-provenance"><h3>Fact ledger</h3><dl><dt>Query version</dt><dd>{fact.query_version}</dd><dt>Fact ID</dt><dd>{fact.id}</dd><dt>Source events</dt><dd>{number(fact.source_event_count)}</dd>
-        <dt>Last receipt in window</dt><dd>{fact.source_watermark ?? "Unavailable"}</dd></dl>
+      </article><aside className="story-provenance"><h3>Query details</h3><dl><dt>Query version</dt><dd>{fact.query_version}</dd><dt>Fact ID</dt><dd>{fact.id}</dd><dt>Source events</dt><dd>{number(fact.source_event_count)}</dd>
+        <dt>Latest event received</dt><dd>{fact.source_watermark ?? "Unavailable"}</dd></dl>
         <label>Analyst annotation<textarea placeholder="Add an observation or follow-up…" value={annotation} maxLength={500} onChange={(event) => setAnnotation(event.target.value)} /></label>
         <div className="button-row"><button className="button primary" type="button" disabled={saving || fact.eligible === null || connection?.role === "viewer"} onClick={() => void pin()}>{saving ? "Saving…" : "Pin story"}</button>
           <button className="button quiet" type="button" disabled={fact.eligible === null} onClick={() => exportFact(fact)}><Download size={15} /> Export JSON</button></div>
         {message && <Notice type={message.error ? "error" : "success"}>{message.text}</Notice>}
-        <details><summary>Evidence limitations</summary><ul>{fact.caveats.map((caveat) => <li key={caveat}>{caveat}</li>)}</ul></details>
+        <details><summary>Definition and caveats</summary><ul>{fact.caveats.map((caveat) => <li key={caveat}>{caveat}</li>)}</ul></details>
       </aside></div>}
     </section>
     <section className="surface"><div className="section-bar"><div><h2>Pinned stories</h2><p>Saved observations and analyst notes.</p></div></div><Pending report={pinned} />

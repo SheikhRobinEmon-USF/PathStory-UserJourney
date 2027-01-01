@@ -1,9 +1,9 @@
 "use client";
 
-import { CheckCircle2, Clock3, Download, FlaskConical, GitBranch, Hourglass, Timer, UsersRound } from "lucide-react";
+import { Download, GitBranch } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import {
   activation, activationText, categories, categoryEvents, eventLabels, eventNames, formatDuration, formatRate, maxActivationHours,
   type ActivationQuery, type ActivationReport, type Category, type EventName,
@@ -11,7 +11,7 @@ import {
 import { useReport } from "./api";
 import { demoProject, reportLink } from "./navigation";
 import { DateRange, defaultWindow, type ReportProps } from "./reports";
-import { download, Empty, Heading, Notice, number, Pending, rangeLabel } from "./ui";
+import { download, Empty, Heading, Metric, Notice, number, Pending, rangeLabel } from "./ui";
 
 const windowChoices = [1, 6, 24, 72, 168, 336, 720];
 const categoryLabels: Record<Category, string> = { furniture: "Furniture", lighting: "Lighting", textiles: "Textiles" };
@@ -53,7 +53,7 @@ function ActivationBuilder({ initial, ...props }: ReportProps & { initial: Activ
     setQuery({ ...merged, segments: categoryEvents.includes(merged.start_event) ? merged.segments : [] });
   }
   return <>
-    <Heading title="Activation timing" description="Measure how many visitors reach a meaningful first-value event and how long it takes them.">
+    <Heading title="Activation timing" description="How many visitors reach an activation event, and how long it takes them.">
       <DateRange window={query} project={props.project} update={(window) => change(window)} />
     </Heading>
     <section className="surface editor" aria-labelledby="activation-definition">
@@ -86,42 +86,37 @@ function ActivationResults({ events, connection, project, refresh, query }: Repo
   const window = windowLabel(query.hours);
   return <>
     <section className="surface" aria-labelledby="activation-results">
-      <div className="section-bar"><div><h2 id="activation-results">Time to first value</h2>
-        <p>{rangeLabel(query)} · UTC · {lower(query.start_event)} to {lower(query.activation_event)} within {window}</p></div><Timer size={20} className="muted" /></div>
+      <div className="section-bar"><div><h2 id="activation-results">Results</h2>
+        <p>{rangeLabel(query)} · UTC · {lower(query.start_event)} to {lower(query.activation_event)} within {window}</p></div></div>
       <Pending report={report} />
-      {data && (data.suppressed ? <Empty>Fewer than five visitors have a complete {window} follow-up window in this date range. Choose a longer date range or a shorter completion window.</Empty> : <>
+      {data && (data.suppressed ? <Empty>Fewer than five visitors in this date range have a full {window} to activate. Choose a longer date range or a shorter completion window.</Empty> : <>
         <p className="activation-reading">{activationText(data.fact)}</p>
         <div className="metric-grid activation-metrics">
-          <Metric icon={<UsersRound size={18} />} label="Eligible visitors" value={number(data.overall.eligible)} detail={`Complete ${window} follow-up`} />
-          <Metric icon={<CheckCircle2 size={18} />} label="Activated" value={formatRate(data.overall.activation_rate)} detail={`${number(data.overall.activated)} visitors within ${window}`} />
-          <Metric icon={<Clock3 size={18} />} label="Median time" value={formatDuration(data.overall.median_ms)} detail="50th percentile among activated" />
-          <Metric icon={<Timer size={18} />} label="90th percentile" value={formatDuration(data.overall.p90_ms)} detail="Nearest-rank among activated" />
-          <Metric icon={<Hourglass size={18} />} label="Not activated" value={number(data.overall.not_activated)} detail="Mature entries without activation" />
-          <Metric icon={<Clock3 size={18} />} label="Excluded as immature" value={number(data.immature)} detail={data.immature === null ? "Withheld when small" : "Follow-up still open at cutoff"} />
+          <Metric label="Eligible visitors" value={number(data.overall.eligible)} detail={`With a full ${window} to activate`} />
+          <Metric label="Activated" value={formatRate(data.overall.activation_rate)} detail={`${number(data.overall.activated)} visitors within ${window}`} />
+          <Metric label="Median time" value={formatDuration(data.overall.median_ms)} detail="Among activated visitors" />
+          <Metric label="90th percentile" value={formatDuration(data.overall.p90_ms)} detail="Among activated visitors" />
+          <Metric label="Not activated" value={number(data.overall.not_activated)} detail={`Full ${window} elapsed`} />
+          <Metric label="Still in window" value={number(data.immature)} detail={data.immature === null ? "Withheld when small" : "Excluded until the window closes"} />
         </div>
         {data.overall.histogram ? <Histogram bins={data.overall.histogram} activated={data.overall.activated!} /> :
           <Notice>Timing is withheld until at least five visitors activate.</Notice>}
       </>)}
     </section>
     {data && !data.suppressed && query.segments.length === 2 && <Comparison report={data} />}
-    {data && !data.suppressed && <Bottleneck report={data} query={query} project={project} />}
+    {data && !data.suppressed && <Source report={data} query={query} project={project} />}
   </>;
-}
-
-function Metric({ icon, label, value, detail }: { icon: ReactNode; label: string; value: string; detail: string }) {
-  return <article className="surface metric"><div className="metric-title"><h3>{label}</h3><span>{icon}</span></div>
-    <div className="metric-value">{value}</div><p>{detail}</p></article>;
 }
 
 function Histogram({ bins, activated }: { bins: NonNullable<ActivationReport["overall"]["histogram"]>; activated: number }) {
   const largest = Math.max(1, ...bins.map((bin) => bin.count));
   return <div className="table-scroll" tabIndex={0} role="region" aria-label="Time to activation distribution">
     <table className="duration-table"><caption>Elapsed time from entry to activation among {number(activated)} activated visitors</caption>
-      <thead><tr><th scope="col">Elapsed time</th><th scope="col">Visitors</th><th scope="col">Share</th><th scope="col"><span className="sr-only">Relative count</span></th></tr></thead>
+      <thead><tr><th scope="col">Elapsed time</th><th scope="col" className="num">Visitors</th><th scope="col" className="num">Share</th><th scope="col"><span className="sr-only">Relative count</span></th></tr></thead>
       <tbody>{bins.map((bin, index) => <tr key={bin.upper_ms}>
         <th scope="row">{index === 0 ? `Up to ${formatDuration(bin.upper_ms)}` : `${formatDuration(bins[index - 1].upper_ms)} to ${formatDuration(bin.upper_ms)}`}</th>
-        <td className="mono">{number(bin.count)}</td><td>{formatRate(bin.count / activated)}</td>
-        <td className="duration-cell"><span aria-hidden="true" className="duration-bar" style={{ width: `${bin.count / largest * 100}%` }} /></td>
+        <td className="num">{number(bin.count)}</td><td className="num">{formatRate(bin.count / activated)}</td>
+        <td className="duration-cell">{bin.count > 0 && <span aria-hidden="true" className="duration-bar" style={{ width: `${bin.count / largest * 100}%` }} />}</td>
       </tr>)}</tbody>
     </table>
   </div>;
@@ -129,7 +124,7 @@ function Histogram({ bins, activated }: { bins: NonNullable<ActivationReport["ov
 
 function Comparison({ report }: { report: ActivationReport }) {
   return <section className="surface" aria-labelledby="activation-comparison">
-    <div className="section-bar"><div><h2 id="activation-comparison">Entry category comparison</h2><p>Aggregate segments by the category of each visitor’s entry event.</p></div></div>
+    <div className="section-bar"><div><h2 id="activation-comparison">Entry category comparison</h2><p>Grouped by the product category of each visitor’s first start event.</p></div></div>
     {report.comparison ? <div className="table-scroll" tabIndex={0} role="region" aria-label="Activation by entry category">
       <table><caption className="sr-only">Activation rate and timing by entry category</caption>
         <thead><tr><th scope="col">Entry category</th><th scope="col">Eligible</th><th scope="col">Activated</th><th scope="col">Rate</th><th scope="col">Median</th><th scope="col">90th percentile</th></tr></thead>
@@ -137,43 +132,33 @@ function Comparison({ report }: { report: ActivationReport }) {
           <td>{number(row.eligible)}</td><td>{number(row.activated)}</td><td>{formatRate(row.activation_rate)}</td>
           <td>{formatDuration(row.median_ms)}</td><td>{formatDuration(row.p90_ms)}</td></tr>)}</tbody>
       </table>
-    </div> : <div className="editor-body"><Notice>Comparison withheld. Each segment, and the entries outside the pair, needs at least five eligible visitors so no small group can be derived.</Notice></div>}
-    <div className="panel-foot">Timing in a segment is withheld below five activated visitors. Differences between segments are descriptive.</div>
+    </div> : <div className="editor-body"><Notice>Comparison hidden. Both categories, and the visitors outside them, need at least five eligible visitors; otherwise a small group could be worked out by subtraction.</Notice></div>}
+    <div className="panel-foot">Timing is hidden for a category with fewer than five activated visitors. A difference between categories is not evidence of a cause.</div>
   </section>;
 }
 
-function Bottleneck({ report, query, project }: { report: ActivationReport; query: ActivationQuery; project: string }) {
+function Source({ report, query, project }: { report: ActivationReport; query: ActivationQuery; project: string }) {
   const { fact, overall } = report;
-  const window = windowLabel(query.hours);
   const funnel = new URLSearchParams({ start: query.start, end: query.end, entity: "visitor", segment: "all", minutes: String(Math.min(query.hours * 60, 1440)) });
   funnel.append("step", query.start_event);
   funnel.append("step", query.activation_event);
   function exportReport() {
     download(`pathstory-${fact.id}.json`, {
       fact, histogram: overall.histogram, immature: report.immature,
-      comparison: report.comparison, comparison_status: report.comparison_status, observation: activationText(fact),
+      comparison: report.comparison, comparison_status: report.comparison_status, summary: activationText(fact),
     });
   }
-  return <section className="surface" aria-labelledby="activation-bottleneck">
-    <div className="section-bar"><div><h2 id="activation-bottleneck">Activation bottleneck</h2><p>Conversion and elapsed time from the same verified cohort.</p></div><FlaskConical size={20} className="muted" /></div>
-    <div className="story-grid">
-      <article className="story-observation">
-        <h3>Observation</h3>
-        <p><strong>{number(overall.not_activated)} of {number(overall.eligible)} eligible visitors</strong> did not reach {lower(query.activation_event)} within {window} of their first {lower(query.start_event)}.
-          {overall.median_ms !== null && <> Half of activated visitors took {formatDuration(overall.median_ms)} or less, and 90% took {formatDuration(overall.p90_ms)} or less.</>}</p>
-        <h4>Hypothesis to test, not a finding</h4>
-        <p>If visitors who have not activated within {overall.median_ms !== null ? formatDuration(overall.median_ms) : "the median time"} receive a clearer route to {lower(query.activation_event)}, more of them may activate within {window}. Confirm with a controlled experiment and check its assignment balance in Experiment traffic before acting.</p>
-        <h4>Alternative explanation</h4>
-        <p>Visitors may complete the activation outside this browser or after the window, or the activation event may be missing from instrumentation. Elapsed time alone cannot establish cause.</p>
-        <Link className="text-link" href={reportLink(project, "funnels", funnel)}><GitBranch size={17} /> Open as a visitor funnel{query.hours > 24 && " (funnels allow up to 24 hours)"}</Link>
-      </article>
-      <aside className="story-provenance"><h3>Fact ledger</h3><dl>
+  return <section className="surface" aria-labelledby="activation-source">
+    <div className="section-bar"><div><h2 id="activation-source">Query details</h2><p>What this result was computed from.</p></div>
+      <button className="button quiet" type="button" onClick={exportReport}><Download size={15} /> Export JSON</button></div>
+    <div className="editor-body activation-source">
+      <dl>
         <dt>Query version</dt><dd>{fact.query_version}</dd><dt>Fact ID</dt><dd>{fact.id}</dd>
         <dt>Percentiles</dt><dd>Nearest rank</dd><dt>Source events</dt><dd>{number(fact.source_event_count)}</dd>
-        <dt>Last receipt in window</dt><dd>{fact.source_watermark ?? "Unavailable"}</dd></dl>
-        <div className="button-row"><button className="button quiet" type="button" onClick={exportReport}><Download size={15} /> Export JSON</button></div>
-        <details><summary>Metric definition and caveats</summary><ul>{fact.caveats.map((caveat) => <li key={caveat}>{caveat}</li>)}</ul></details>
-      </aside>
+        <dt>Latest event received</dt><dd>{fact.source_watermark ?? "Unavailable"}</dd>
+      </dl>
+      <details><summary>Definition and caveats</summary><ul>{fact.caveats.map((caveat) => <li key={caveat}>{caveat}</li>)}</ul></details>
+      <Link className="text-link" href={reportLink(project, "funnels", funnel)}><GitBranch size={17} /> Open as a visitor funnel{query.hours > 24 && " (funnels allow up to 24 hours)"}</Link>
     </div>
   </section>;
 }

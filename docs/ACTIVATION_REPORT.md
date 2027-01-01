@@ -1,6 +1,6 @@
-# Activation bottleneck report
+# Example: time to purchase in the demo storefront
 
-This report uses the bundled fictional storefront. It shows how PathStory reads conversion and elapsed time together. The numbers describe synthetic data only and are not evidence of real shopper behavior or product impact.
+This walks through one activation timing report on the bundled fictional dataset. The numbers are synthetic.
 
 ## Definition
 
@@ -37,12 +37,12 @@ This report uses the bundled fictional storefront. It shows how PathStory reads 
 | Furniture | 72 | 30 | 41.7% | 9 min | 1 d |
 | Lighting | 48 | 16 | 33.3% | 9 min | 9 min |
 
-Most activation happens in the first visit (51 of 62 within 30 minutes). The remaining activators returned one to seven days later. Furniture entries activated at a higher rate than lighting entries, and lighting activators all purchased in their first visit. These differences are descriptive.
+Most purchases happen in the first visit: 51 of 62 within 30 minutes. The other 11 came back one to seven days later. Furniture viewers purchased at a higher rate than lighting viewers (41.7% against 33.3%), and at least 15 of the 16 lighting purchases happened within 9 minutes. With groups this small, the difference could easily be noise.
 
-## Hypothesis to test
+## What to test next
 
-This is a hypothesis, not a finding. If visitors who leave without purchasing in their first visit get a clearer route back to checkout, more of them might activate within seven days without lengthening the median. A controlled experiment with a planned split, screened in **Experiment traffic** for sample ratio mismatch, would be needed to estimate any effect.
+The gap between the first-visit purchases and the returners suggests one experiment: bring back visitors who view a product and leave without buying, for example with a saved-items reminder. If it works, the seven-day rate should rise while the median stays the same. This is an untested idea. An A/B test with a fixed split, checked on the **Experiment traffic** page, would be needed to measure it.
 
 ## Limits
 
-The fixture's visit schedule is deterministic, so its timing clusters reflect how it was generated. Visitors can activate outside the tracked browser or after the window. Late arrivals and deletions change the counts. The five-visitor threshold limits small-group drilldowns and does not establish anonymity.
+The demo's visit schedule is generated, so the timing clusters reflect the generator rather than real behavior. Visitors can activate outside the tracked browser or after the window. Late arrivals and deletions change the counts. The five-visitor threshold limits small-group drilldowns and does not establish anonymity.

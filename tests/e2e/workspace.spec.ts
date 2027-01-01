@@ -34,7 +34,7 @@ test("analyst follows a drop-off into a path and exports a sourced story", async
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Journey overview" })).toBeVisible();
   await page.getByRole("link", { name: "Open evidence story" }).click();
-  await expect(page.getByRole("heading", { name: "Fact ledger" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Query details" })).toBeVisible();
   await expect(page.getByText(/that reached.*did not reach/)).toBeVisible();
   await page.getByLabel("Analyst annotation").fill("Verify the checkout tracking plan.");
   await page.getByRole("button", { name: "Pin story" }).click();
@@ -287,7 +287,7 @@ test("imports A/B assignments locally and screens sample ratio mismatch", async 
   const collectorRequests: string[] = [];
   page.on("request", (request) => { if (request.url().includes("/v1/")) collectorRequests.push(request.url()); });
   await page.goto(`${prefix}/experiments/`);
-  const results = page.getByRole("region", { name: "Allocation integrity" });
+  const results = page.getByRole("region", { name: "Sample ratio check" });
   await page.getByRole("button", { name: "Mismatch 65/35", exact: true }).click();
   await expect(results.getByText(/Sample ratio mismatch/)).toBeVisible();
   await expect(results.getByText("A: 65% · B: 35%")).toBeVisible();
@@ -319,7 +319,7 @@ test("measures time to first value with thresholded comparison and an aggregate 
   await page.getByLabel("Completion window").selectOption("168");
   const reading = "62 of 168 eligible visitors reached purchase completed within 7 days of their first product viewed (36.9%). Median 9 min; 90th percentile 1 d.";
   await expect(page.getByText(reading)).toBeVisible();
-  await expect(page.locator(".metric").filter({ hasText: "Excluded as immature" }).locator(".metric-value")).toHaveText("120");
+  await expect(page.locator(".metric").filter({ hasText: "Still in window" }).locator(".metric-value")).toHaveText("120");
   const distribution = page.getByRole("table", { name: /Elapsed time from entry to activation among 62/ });
   await expect(distribution.getByRole("row", { name: /5 min to 30 min 51/ })).toBeVisible();
 
@@ -327,7 +327,7 @@ test("measures time to first value with thresholded comparison and an aggregate 
   const comparison = page.getByRole("table", { name: "Activation rate and timing by entry category" });
   await expect(comparison.getByRole("row", { name: /Furniture 72 30 41.7%/ })).toBeVisible();
   await expect(comparison.getByRole("row", { name: /Lighting 48 16 33.3%/ })).toBeVisible();
-  await expect(page.getByText("Hypothesis to test, not a finding")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Query details" })).toBeVisible();
 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export JSON" }).click()]);
   expect(download.suggestedFilename()).toMatch(/^pathstory-activation-[0-9a-f]{8}\.json$/);

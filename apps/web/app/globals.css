@@ -171,9 +171,7 @@ main { flex: 1; }
 .plain-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .metric { padding: 14px 15px; }
-.metric-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--teal); }
-.metric-title > span { display: grid; place-items: center; flex: 0 0 31px; width: 31px; height: 31px; border-radius: 8px; background: #e6f3ed; }
-.metric-title h3 { color: #39534e; font-size: .88rem; }
+.metric-title { color: #39534e; font-size: .88rem; }
 .metric-value { width: fit-content; margin-top: 4px; font-size: 1.98rem; font-weight: 690; letter-spacing: -.065em; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .metric p { margin-top: 6px; color: var(--muted); font-size: .76rem; }
 .guidance, .consent-banner { padding: 14px 16px; display: grid; grid-template-columns: 39px 1fr auto; align-items: center; gap: 11px; }
@@ -374,9 +372,7 @@ tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
   .metric-grid { gap: 8px; }
   .metric { padding: 10px; }
   .metric p { font-size: .73rem; }
-  .metric-title h3 { font-size: .81rem; }
-  .metric-title > span { flex-basis: 26px; width: 26px; height: 26px; }
-  .metric-title svg { width: 15px; height: 15px; }
+  .metric-title { font-size: .81rem; }
   .metric-value { font-size: 1.68rem; }
   .overview-actions { justify-content: flex-start; }
   .activity-heading { align-items: start; flex-wrap: wrap; gap: 9px; }
@@ -455,3 +451,9 @@ tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
 @media (max-width: 730px) {
   .activation-fields, .activation-metrics { grid-template-columns: 1fr; }
 }
+
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.activation-source { display: grid; gap: 14px; }
+.activation-source dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; font-size: .84rem; }
+.activation-source dt { color: var(--muted); }
+.activation-source dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
