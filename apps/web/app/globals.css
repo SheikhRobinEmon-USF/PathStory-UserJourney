@@ -193,7 +193,7 @@ main { flex: 1; }
 .graph-scroll svg { display: block; width: 100%; min-width: 620px; max-height: 365px; }
 .graph-scroll rect { fill: #fff; stroke: #83a898; }
 .graph-scroll text { fill: var(--ink); font-size: 13px; font-weight: 660; }
-.table-scroll { overflow: auto; }
+.table-scroll { position: relative; overflow: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: .81rem; }
 caption { padding: 11px 16px; text-align: left; color: var(--muted); }
 th, td { border-bottom: 1px solid #e9eee9; padding: 10px 13px; white-space: nowrap; }
@@ -457,3 +457,5 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .activation-source dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; font-size: .84rem; }
 .activation-source dt { color: var(--muted); }
 .activation-source dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
+.release-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) { .release-fields { grid-template-columns: 1fr; } }

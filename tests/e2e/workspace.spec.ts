@@ -348,3 +348,40 @@ test("measures time to first value with thresholded comparison and an aggregate 
   if (process.env.PATHSTORY_SCREENSHOTS) await page.screenshot({ path: testInfo.outputPath("activation.png"), fullPage: true });
   expect(collectorRequests).toEqual([]);
 });
+
+test("compares activation before and after a release and withholds open windows", async ({ page }, testInfo) => {
+  const collectorRequests: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("/v1/")) collectorRequests.push(request.url()); });
+  await page.goto(`${prefix}/overview/`);
+  await navigate(page, "Release monitoring");
+  await expect(page.getByRole("heading", { name: "Release monitoring", level: 1 })).toBeVisible();
+  const reading = "In the 7 days after release checkout-2, 30% of 120 visitors reached purchase completed within 1 day of their first product viewed, against 30.6% of 144 in the 7 days before (down 0.6 percentage points).";
+  await expect(page.getByText(reading)).toBeVisible();
+  const windows = page.getByRole("table", { name: "Activation in the windows before and after the release" });
+  await expect(windows.getByRole("row", { name: /Before Nov 1 – 7, 2026 144 44 30.6%/ })).toBeVisible();
+  await expect(windows.getByRole("row", { name: /After Nov 8 – 14, 2026 120 36 30%/ })).toBeVisible();
+  await expect(windows.getByRole("row", { name: /Change .*0.6 pts/ })).toBeVisible();
+
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export JSON" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^pathstory-release-[0-9a-f]{8}\.json$/);
+  let contents = "";
+  for await (const chunk of (await download.createReadStream())!) contents += chunk;
+  const report = JSON.parse(contents);
+  expect(report.fact).toMatchObject({ query_version: "release-v1", status: "compared", source_event_count: 1308 });
+  expect(report.pre.eligible).toBe(144);
+  expect(contents).not.toMatch(/anonymous_id|event_id|anon-/);
+
+  await page.getByLabel("Deployed at (UTC)").fill("2026-11-10T00:00");
+  await expect(page.getByText("Release checkout-2 is still collecting data: its 7-day post-release window has not ended.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export JSON" })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Release", exact: true }).fill("bad release");
+  await expect(page.getByText(/Use 1 to 64 letters/)).toHaveAttribute("role", "alert");
+  await page.getByRole("textbox", { name: "Release", exact: true }).fill("checkout-2");
+  await page.getByLabel("Window on each side").selectOption("1");
+  await expect(page.getByText("The completion window must be shorter than each comparison window.")).toBeVisible();
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
+  if (process.env.PATHSTORY_SCREENSHOTS) await page.screenshot({ path: testInfo.outputPath("releases.png"), fullPage: true });
+  expect(collectorRequests).toEqual([]);
+});

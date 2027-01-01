@@ -482,7 +482,8 @@ export function releaseComparison(events: ReceivedEvent[], query: ReleaseQuery, 
 
 export function releaseText(report: ReleaseReport) {
   const { query } = report.fact;
-  const metric = `${eventLabels[query.activation_event].toLowerCase()} within ${query.hours} hours of their first ${eventLabels[query.start_event].toLowerCase()}`;
+  const horizon = query.hours % 24 ? `${query.hours} ${query.hours === 1 ? "hour" : "hours"}` : query.hours === 24 ? "1 day" : `${query.hours / 24} days`;
+  const metric = `${eventLabels[query.activation_event].toLowerCase()} within ${horizon} of their first ${eventLabels[query.start_event].toLowerCase()}`;
   if (report.status === "collecting") return `Release ${query.release} is still collecting data: its ${query.days}-day post-release window has not ended.`;
   if (report.status === "insufficient") return `Too few eligible visitors to compare ${metric} around release ${query.release}.`;
   const points = report.difference! * 100;
