@@ -24,13 +24,15 @@ The API tests use SQLite by default. Set `PATHSTORY_TEST_DATABASE_URL` to an emp
 
 **Activation timing.** A fixture of 53 visitors (`scripts/generate_activation_cases.py`) declares each visitor's expected outcome. The expected result is 46 eligible, 41 activated and 6 immature, with a median of 160 minutes and a 90th percentile of 300 minutes. The TypeScript engine, the Python reference and the PostgreSQL query must all reproduce it. Cases cover repeated starts, duplicate activations, a deadline hit exactly and missed by 1 ms, equal and sub-millisecond timestamps, activation before entry, visitors from an earlier cohort, and immature entries. Further tests cover redelivery, subject deletion, setup test events and small-group suppression.
 
+**Release comparison.** `scripts/generate_release_cases.py` declares 63 visitors over one week, each with a first product view and an optional purchase delay, and 20 release cases. Expected windows are computed directly from those declarations. The cases produce 15 comparisons, 2 insufficient results and 3 still-collecting results, and cover windows of 1 to 3 days, completion windows of 1 to 24 hours, a visitor at the exact release instant and one a millisecond before it, a cutoff exactly at and one millisecond before the end of the post-release window, repeat views that land in the next window, duplicate and earlier purchases, and an activation event that never occurs. The TypeScript engine, the Python reference and PostgreSQL must all reproduce every case. Further tests check tenant and role access, input validation, that ten setup test events around the release change nothing, and that deleting the visitor at the release instant removes exactly one post-release entry and activation.
+
 **Deletion and retention.** Deleting a subject removes its events, consent records and any saved facts built from them, in both the browser demo and PostgreSQL.
 
 **Revenue scenario.** For the demo funnel, a 1 percentage point lift at Add to cart and $50 per conversion gives $98.27; at Purchase completed, $118.00.
 
 **Sample ratio mismatch.** A 65/35 split over 10,000 assignments against a 50/50 plan gives χ² = 900 and is flagged. Matching splits pass.
 
-**Browser.** Desktop and mobile workflows: following a drop-off into paths and exporting a fact, custom date ranges and share links, SDK consent in the sample store, sending and opening a test receipt, deletion and reset, and activation timing. The tested routes are checked with axe (WCAG 2.2 A and AA), for keyboard access, and for horizontal overflow on an iPhone 13 viewport. The static demo is asserted to make no collector requests.
+**Browser.** Desktop and mobile workflows: following a drop-off into paths and exporting a fact, custom date ranges and share links, SDK consent in the sample store, sending and opening a test receipt, deletion and reset, activation timing, and release monitoring. The tested routes are checked with axe (WCAG 2.2 A and AA), for keyboard access, and for horizontal overflow on an iPhone 13 viewport. The static demo is asserted to make no collector requests.
 
 ## Benchmarks
 
@@ -54,5 +56,6 @@ The ingest timing covers the full HTTP request. The funnel timing covers only th
 
 ## Known gaps
 
-- The activation query has not been benchmarked at scale.
+- The activation and release queries have not been benchmarked at scale.
+- Releases are entered per query; they are not yet stored as annotations on other reports.
 - No usability study has been run; browser tests verify that tasks can be completed, not that they are easy.

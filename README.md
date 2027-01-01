@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/SheikhRobinEmon-USF/PathStory-UserJourney/actions/workflows/ci.yml/badge.svg)](https://github.com/SheikhRobinEmon-USF/PathStory-UserJourney/actions/workflows/ci.yml)
 
-PathStory is a consent-based product analytics tool for websites you own. It has a small TypeScript SDK, a FastAPI collector backed by PostgreSQL, and a Next.js dashboard for funnels, paths, retention and time to activation. Every number in a report can be traced to the query settings and source events that produced it.
+PathStory is a consent-based product analytics tool for websites you own. It has a small TypeScript SDK, a FastAPI collector backed by PostgreSQL, and a Next.js dashboard for funnels, paths, retention, time to activation and release comparisons. Every number in a report can be traced to the query settings and source events that produced it.
 
 **[Live demo](https://sheikhrobinemon-usf.github.io/PathStory-UserJourney/)** runs entirely in the browser on a fictional storefront dataset. It sends no tracking requests.
 
@@ -12,7 +12,7 @@ PathStory is a consent-based product analytics tool for websites you own. It has
 
 - **SDK with an opt-in gate.** Nothing is queued or sent until the host app grants consent. Events are typed against a tracking plan, unknown properties are rejected, and form text and query strings are never captured.
 - **Collector.** Validates each event against a versioned JSON Schema, checks the origin, deduplicates by event ID, rejects events older than 7 days or more than 5 minutes in the future, and rate-limits per project.
-- **Reports.** Ordered funnels (by session or visitor), paths before or after an event, retention cohorts, activation timing with median and 90th percentile, and a sample ratio mismatch check for A/B assignments.
+- **Reports.** Ordered funnels (by session or visitor), paths before or after an event, retention cohorts, activation timing with median and 90th percentile, before and after comparisons around a release, and a sample ratio mismatch check for A/B assignments.
 - **Traceable results.** Each report produces a fact record with its query version, window, counts and source watermark. Facts can be pinned with an annotation and exported as JSON without event rows or identifiers.
 - **Privacy controls.** Groups under 5 subjects are suppressed, subject deletion removes events, consent records and affected saved facts, and a scheduled sweep enforces retention.
 - **Roles and tenants.** Viewer, analyst and admin roles, with every query scoped to the signed-in tenant.

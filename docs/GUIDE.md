@@ -54,6 +54,21 @@ Each visitor is counted once, from their first start event in the date range. Vi
 
 [Example: activation in the demo storefront](ACTIVATION_REPORT.md)
 
+### Release monitoring
+
+Open **Release monitoring** to compare activation before and after a deployment. Enter a release name (letters, digits, periods, underscores or hyphens), the deployment time in UTC, the length of each window, and the same start event, activation event and completion window as in activation timing. The two windows have equal length and meet at the deployment time.
+
+The table shows eligible visitors, activated visitors, the activation rate, the median time and visitors still in window for each side, then the change in percentage points. A comparison is shown only when:
+
+- the post-release window has ended (before that the report says it is still collecting data), and
+- each window has at least 5 eligible visitors (otherwise the windows are hidden as insufficient).
+
+The completion window must be shorter than each comparison window. Setup test events are never counted. The change is descriptive: seasonality, traffic mix and other launches in the same period can move the metric as well. **Export JSON** saves the two windows and the query details without identifiers.
+
+![Release monitoring comparing the seven days before and after release checkout-2](screenshots/release-monitoring.png)
+
+For the demo storefront, release `checkout-2` on Nov 8 with 7-day windows gives 30.6% of 144 visitors purchasing within a day before it and 30.0% of 120 after it, a change of 0.6 points down.
+
 ### Experiment traffic
 
 This page checks whether an A/B test's observed assignments match the planned split (a sample ratio mismatch check). Set the planned percentage for variant A and import a CSV with the header `unit_id,variant`, where `variant` is `A` or `B`. Files up to 4 MiB are read in the browser and never uploaded.
